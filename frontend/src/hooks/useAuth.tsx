@@ -8,15 +8,13 @@ import {
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
+import { LOCAL_USER, type AuthUser } from "@/lib/authConfig";
 
-export interface AuthUser {
-  id: string;
-  name: string;
-  email: string;
-}
+export type { AuthUser };
 
 interface AuthContextValue {
   user: AuthUser | null;
+  authEnabled: boolean;
   loading: boolean;
   setUser: (user: AuthUser | null) => void;
   refreshUser: () => Promise<void>;
@@ -25,45 +23,74 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-async function fetchMe(): Promise<AuthUser | null> {
+interface FetchMeResult {
+  user: AuthUser | null;
+  authEnabled: boolean;
+}
+
+async function fetchMe(fallbackAuthEnabled: boolean): Promise<FetchMeResult> {
   try {
     const res = await fetch("/api/auth/me", {
       method: "GET",
       credentials: "include",
       cache: "no-store",
     });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { user?: AuthUser | null };
-    return data.user ?? null;
+    const data = (await res.json().catch(() => null)) as {
+      user?: AuthUser | null;
+      authEnabled?: boolean;
+    } | null;
+    const authEnabled =
+      typeof data?.authEnabled === "boolean"
+        ? data.authEnabled
+        : fallbackAuthEnabled;
+    if (!authEnabled) {
+      return { user: data?.user ?? LOCAL_USER, authEnabled: false };
+    }
+    if (!res.ok) return { user: null, authEnabled: true };
+    return { user: data?.user ?? null, authEnabled: true };
   } catch {
-    return null;
+    return fallbackAuthEnabled
+      ? { user: null, authEnabled: true }
+      : { user: LOCAL_USER, authEnabled: false };
   }
 }
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+export function AuthProvider({
+  children,
+  initialAuthEnabled = false,
+}: {
+  children: React.ReactNode;
+  initialAuthEnabled?: boolean;
+}) {
   const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [authEnabled, setAuthEnabled] = useState(initialAuthEnabled);
+  const [user, setUser] = useState<AuthUser | null>(
+    initialAuthEnabled ? null : LOCAL_USER
+  );
+  const [loading, setLoading] = useState(initialAuthEnabled);
 
   const refreshUser = useCallback(async () => {
-    const nextUser = await fetchMe();
-    setUser(nextUser);
+    const next = await fetchMe(authEnabled);
+    setAuthEnabled(next.authEnabled);
+    setUser(next.user);
     setLoading(false);
-  }, []);
+  }, [authEnabled]);
 
   useEffect(() => {
     let active = true;
-    void fetchMe().then((nextUser) => {
+    void fetchMe(initialAuthEnabled).then((next) => {
       if (!active) return;
-      setUser(nextUser);
+      setAuthEnabled(next.authEnabled);
+      setUser(next.user);
       setLoading(false);
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialAuthEnabled]);
 
   const logout = useCallback(async () => {
+    if (!authEnabled) return;
     try {
       await fetch("/api/auth/logout", {
         method: "POST",
@@ -73,11 +100,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       router.replace("/login");
     }
-  }, [router]);
+  }, [authEnabled, router]);
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, setUser, refreshUser, logout }}
+      value={{ user, authEnabled, loading, setUser, refreshUser, logout }}
     >
       {children}
     </AuthContext.Provider>

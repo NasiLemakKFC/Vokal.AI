@@ -1155,7 +1155,7 @@ function ReportsContent() {
 
       <div className="flex justify-end no-print">
         <Link
-          href="/interview"
+          href={`/interview?fresh=${encodeURIComponent(activeSession?.id ?? "1")}`}
           className="btn-primary h-10 px-4 text-[13px] font-medium flex items-center gap-2"
         >
           <span className="material-symbols-outlined text-[18px]">replay</span>

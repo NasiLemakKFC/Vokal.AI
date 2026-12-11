@@ -19,12 +19,14 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
   forwardRef,
   useImperativeHandle,
 } from "react";
+import { requestCameraStream } from "@/lib/vision/cameraStream";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 export interface WebcamFeedHandle {
@@ -44,7 +46,7 @@ interface WebcamFeedProps {
   /** Toggle camera video stream on/off */
   isVideoOn?: boolean;
   /** Fired when camera access is granted to prompt device re-enumeration */
-  onDevicesDiscovered?: () => void;
+  onDevicesDiscovered?: (activeVideoDeviceId?: string) => void;
 }
 
 /**
@@ -68,12 +70,34 @@ const WebcamFeed = forwardRef<WebcamFeedHandle, WebcamFeedProps>(
     // ── Refs ──────────────────────────────────────────────────────────────────
     const videoRef = useRef<HTMLVideoElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
+    const streamRef = useRef<MediaStream | null>(null);
+    const requestIdRef = useRef(0);
+    const discoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const onDevicesDiscoveredRef = useRef(onDevicesDiscovered);
 
     // ── State ─────────────────────────────────────────────────────────────────
     const [status, setStatus] = useState<
       "idle" | "requesting" | "active" | "muted" | "denied" | "error"
     >("idle");
     const [errorMessage, setErrorMessage] = useState<string>("");
+
+    useEffect(() => {
+      onDevicesDiscoveredRef.current = onDevicesDiscovered;
+    }, [onDevicesDiscovered]);
+
+    const stopCurrentStream = useCallback(() => {
+      if (discoverTimerRef.current) {
+        clearTimeout(discoverTimerRef.current);
+        discoverTimerRef.current = null;
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+      }
+      if (videoRef.current) {
+        videoRef.current.srcObject = null;
+      }
+    }, []);
 
     // ── Expose refs to parent ─────────────────────────────────────────────────
     useImperativeHandle(ref, () => ({
@@ -85,44 +109,62 @@ const WebcamFeed = forwardRef<WebcamFeedHandle, WebcamFeedProps>(
       },
     }));
 
+    // ── Release camera stream on unmount ──────────────────────────────────────
+    useEffect(() => {
+      const requestCounter = requestIdRef;
+      return () => {
+        requestCounter.current += 1;
+        stopCurrentStream();
+      };
+    }, [stopCurrentStream]);
+
     // ── Request webcam on mount / device change ──────────────────────────────
     useEffect(() => {
-      let stream: MediaStream | null = null;
-      let isCancelled = false;
-      let discoverTimer: ReturnType<typeof setTimeout> | null = null;
       const videoElement = videoRef.current;
 
-      async function startWebcam() {
-        if (!isVideoOn) {
-          setStatus("muted");
-          if (videoElement) {
-            videoElement.srcObject = null;
-          }
-          return;
-        }
+      if (!isVideoOn) {
+        requestIdRef.current += 1;
+        stopCurrentStream();
+        setStatus("muted");
+        setErrorMessage("");
+        return;
+      }
 
+      const activeTrack = streamRef.current
+        ?.getVideoTracks()
+        .find((track) => track.readyState === "live");
+      const activeDeviceId = activeTrack?.getSettings().deviceId;
+
+      // Avoid restarting the camera if the exact requested device is already streaming live
+      if (
+        activeTrack &&
+        (!deviceId || (Boolean(activeDeviceId) && activeDeviceId === deviceId))
+      ) {
+        setStatus("active");
+        return;
+      }
+
+      const hadPreviousStream = Boolean(streamRef.current);
+      const reqId = ++requestIdRef.current;
+      stopCurrentStream();
+
+      async function startWebcam() {
         setStatus("requesting");
+        setErrorMessage("");
 
         try {
-          const constraints: MediaStreamConstraints = {
-            video: {
-              ...(deviceId ? { deviceId: { ideal: deviceId } } : { facingMode: "user" }),
-              width: { ideal: 1280, min: 640 },
-              height: { ideal: 720, min: 480 },
-              aspectRatio: { ideal: 16 / 9 },
-              frameRate: { ideal: 30, min: 15 },
-            },
-            audio: false,
-          };
+          const mediaStream = await requestCameraStream(
+            (constraints) => navigator.mediaDevices.getUserMedia(constraints),
+            deviceId || undefined,
+            { retryOnBusy: hadPreviousStream }
+          );
 
-          const mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
-
-          if (isCancelled) {
+          if (reqId !== requestIdRef.current) {
             mediaStream.getTracks().forEach((track) => track.stop());
             return;
           }
 
-          stream = mediaStream;
+          streamRef.current = mediaStream;
 
           if (videoElement) {
             videoElement.srcObject = mediaStream;
@@ -135,18 +177,22 @@ const WebcamFeed = forwardRef<WebcamFeedHandle, WebcamFeedProps>(
               console.warn("[WebcamFeed] video play error:", playErr);
             }
 
-            if (!isCancelled) {
-              setStatus("active");
-              // Defer device re-enumeration slightly so camera first-frame paint is never blocked
-              discoverTimer = setTimeout(() => {
-                if (!isCancelled) {
-                  onDevicesDiscovered?.();
-                }
-              }, 180);
+            if (reqId !== requestIdRef.current) {
+              return;
             }
+
+            setStatus("active");
+            const openedDeviceId =
+              mediaStream.getVideoTracks()[0]?.getSettings().deviceId || undefined;
+            // Defer device re-enumeration slightly so camera first-frame paint is never blocked
+            discoverTimerRef.current = setTimeout(() => {
+              if (reqId === requestIdRef.current) {
+                onDevicesDiscoveredRef.current?.(openedDeviceId);
+              }
+            }, 180);
           }
         } catch (err) {
-          if (isCancelled) return;
+          if (reqId !== requestIdRef.current) return;
 
           if (err instanceof DOMException && err.name === "AbortError") {
             return;
@@ -157,6 +203,23 @@ const WebcamFeed = forwardRef<WebcamFeedHandle, WebcamFeedProps>(
             setErrorMessage(
               "Camera access was denied. Allow camera permissions in your browser to enable presence tracking"
             );
+          } else if (
+            err instanceof DOMException &&
+            err.name === "NotReadableError"
+          ) {
+            setStatus("error");
+            setErrorMessage(
+              "Could not start the selected camera. It may be in use by another app — close other camera apps or choose another camera in Devices."
+            );
+          } else if (
+            err instanceof DOMException &&
+            (err.name === "OverconstrainedError" || err.name === "NotFoundError")
+          ) {
+            setStatus("error");
+            setErrorMessage(
+              "The selected camera is unavailable. Try rescanning or selecting another camera in Devices."
+            );
+            onDevicesDiscoveredRef.current?.();
           } else {
             setStatus("error");
             setErrorMessage(
@@ -167,22 +230,8 @@ const WebcamFeed = forwardRef<WebcamFeedHandle, WebcamFeedProps>(
         }
       }
 
-      startWebcam();
-
-      // Cleanup: stop all tracks when unmounting or switching device
-      return () => {
-        isCancelled = true;
-        if (discoverTimer) {
-          clearTimeout(discoverTimer);
-        }
-        if (stream) {
-          stream.getTracks().forEach((track) => track.stop());
-        }
-        if (videoElement) {
-          videoElement.srcObject = null;
-        }
-      };
-    }, [deviceId, isVideoOn, onDevicesDiscovered]);
+      void startWebcam();
+    }, [deviceId, isVideoOn, stopCurrentStream]);
 
     // ── Render ────────────────────────────────────────────────────────────────
     return (

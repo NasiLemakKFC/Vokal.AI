@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getCurrentUser } from "@/lib/auth";
-import { getDb } from "@/lib/mongodb";
+import {
+  deleteLocalSession,
+  getLocalSessionById,
+} from "@/lib/localSessionStore";
+import { getDb, isMongoConfigured } from "@/lib/mongodb";
 import {
   serializeSession,
   type PracticeSessionDoc,
@@ -18,6 +22,18 @@ export async function GET(
     }
 
     const { id } = await context.params;
+
+    if (!isMongoConfigured()) {
+      const session = await getLocalSessionById(user.id, id);
+      if (!session) {
+        return NextResponse.json(
+          { error: "Session not found." },
+          { status: 404 }
+        );
+      }
+      return NextResponse.json({ session }, { status: 200 });
+    }
+
     const db = await getDb();
     const doc = await db
       .collection<PracticeSessionDoc>("practice_sessions")
@@ -57,6 +73,18 @@ export async function DELETE(
     }
 
     const { id } = await context.params;
+
+    if (!isMongoConfigured()) {
+      const deleted = await deleteLocalSession(user.id, id);
+      if (!deleted) {
+        return NextResponse.json(
+          { error: "Session not found." },
+          { status: 404 }
+        );
+      }
+      return NextResponse.json({ ok: true }, { status: 200 });
+    }
+
     const db = await getDb();
     const result = await db.collection("practice_sessions").deleteOne({
       id,

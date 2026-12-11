@@ -2,10 +2,12 @@ import { NextResponse } from "next/server";
 import type { ObjectId } from "mongodb";
 import {
   createAuthSession,
+  isAuthEnabled,
   setSessionCookie,
   verifyPassword,
 } from "@/lib/auth";
 import { getDb } from "@/lib/mongodb";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rateLimit";
 
 interface UserRecord {
   _id: ObjectId;
@@ -15,6 +17,20 @@ interface UserRecord {
 }
 
 export async function POST(request: Request) {
+  if (!isAuthEnabled()) {
+    return NextResponse.json(
+      { error: "Authentication is currently disabled." },
+      { status: 403 }
+    );
+  }
+  const rl = checkRateLimit(`login:${getClientIp(request)}`, 15, 5 * 60_000);
+  if (!rl.allowed) {
+    return rateLimitResponse(
+      rl.retryAfterSec,
+      "Too many sign-in attempts. Please wait a few minutes and try again."
+    );
+  }
+
   try {
     const body = (await request.json().catch(() => null)) as {
       email?: unknown;

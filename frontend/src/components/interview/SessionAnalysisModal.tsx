@@ -12,7 +12,13 @@ import {
 import { formatDuration, scoreTone } from "@/lib/format";
 import type { StarKey } from "@/lib/nlp/types";
 import AnnotatedTranscript from "@/components/interview/AnnotatedTranscript";
+import AudioReplayCard from "@/components/interview/AudioReplayCard";
 import StarFeedbackExtras from "@/components/interview/StarFeedbackExtras";
+
+export interface ReviewAudioEntry {
+  mainBlob?: Blob | null;
+  followUpBlob?: Blob | null;
+}
 
 export type AnalysisModalPhase = "closed" | "analyzing" | "review";
 
@@ -39,6 +45,9 @@ export interface SessionAnalysisModalProps {
   items: AnalysisQueueItem[];
   isCompleting: boolean;
   completedSession: SavedSession | null;
+  answerAudioMap?: Record<number, ReviewAudioEntry>;
+  /** Raw recorded audio blobs keyed by questionIndex so failed items can be replayed directly. */
+  queueAudioMap?: Record<number, Blob | null>;
   saveError?: string | null;
   isRetryingSave?: boolean;
   onRetrySave?: () => void;
@@ -113,12 +122,14 @@ function getSubStageSteps(hasAudio: boolean): {
 
 function AnalyzingView({
   items,
+  queueAudioMap,
   isCompleting,
   onRetryItem,
   onSkipItem,
   onCancelAnalysis,
 }: {
   items: AnalysisQueueItem[];
+  queueAudioMap?: Record<number, Blob | null>;
   isCompleting: boolean;
   onRetryItem: (queueIndex: number) => void;
   onSkipItem: (queueIndex: number) => void;
@@ -361,11 +372,22 @@ function AnalyzingView({
                 </motion.div>
               )}
 
-              {/* Error message */}
+              {/* Error message + audio replay so user can verify mic recording */}
               {isError && item.errorMessage && (
-                <p className="mt-2 text-[12px] text-[var(--pill-negative-ink)] leading-snug">
-                  {item.errorMessage}
-                </p>
+                <div className="mt-2 space-y-2">
+                  <p className="text-[12px] text-[var(--pill-negative-ink)] leading-snug">
+                    {item.errorMessage}
+                  </p>
+                  {item.hasAudio && queueAudioMap?.[item.questionIndex] && (
+                    <AudioReplayCard
+                      key={`err-audio-${item.questionIndex}`}
+                      audioBlob={queueAudioMap[item.questionIndex] as Blob}
+                      label={`Listen to Q${item.questionIndex + 1} recording`}
+                      durationSec={item.durationSec}
+                      compact
+                    />
+                  )}
+                </div>
               )}
             </motion.div>
           );
@@ -436,6 +458,7 @@ function AnalyzingView({
 
 function ReviewView({
   session,
+  answerAudioMap,
   saveError,
   isRetryingSave = false,
   onRetrySave,
@@ -444,6 +467,7 @@ function ReviewView({
   onViewFullReport,
 }: {
   session: SavedSession;
+  answerAudioMap?: Record<number, ReviewAudioEntry>;
   saveError?: string | null;
   isRetryingSave?: boolean;
   onRetrySave?: () => void;
@@ -457,6 +481,7 @@ function ReviewView({
   const answers = session.answers;
   const safeTab = Math.min(selectedTab, Math.max(0, answers.length - 1));
   const activeAnswer = answers[safeTab];
+  const activeAudio = answerAudioMap?.[safeTab];
   const sessionMetrics = computeSessionMetrics(answers);
   const activeMetrics = activeAnswer ? computeAnswerMetrics(activeAnswer) : null;
 
@@ -681,7 +706,28 @@ function ReviewView({
                     <p className="text-[12px] text-[var(--text-secondary)] border-l-2 border-[var(--accent)] pl-2 leading-relaxed">
                       {activeAnswer.followUp.transcript}
                     </p>
+                    {activeAudio?.followUpBlob && (
+                      <div className="pt-1.5">
+                        <AudioReplayCard
+                          key={`fu-audio-${safeTab}`}
+                          audioBlob={activeAudio.followUpBlob}
+                          label="Follow-up recording"
+                          durationSec={activeAnswer.followUp.durationSec}
+                          compact
+                        />
+                      </div>
+                    )}
                   </div>
+                )}
+
+                {activeAudio?.mainBlob && (
+                  <AudioReplayCard
+                    key={`main-audio-${safeTab}`}
+                    audioBlob={activeAudio.mainBlob}
+                    label={`Q${safeTab + 1} recording`}
+                    durationSec={activeAnswer.speech?.durationSec}
+                    pauseEvents={activeAnswer.speech?.pauseEvents}
+                  />
                 )}
               </div>
 
@@ -912,6 +958,8 @@ export default function SessionAnalysisModal({
   items,
   isCompleting,
   completedSession,
+  answerAudioMap,
+  queueAudioMap,
   saveError,
   isRetryingSave,
   onRetrySave,
@@ -1033,6 +1081,7 @@ export default function SessionAnalysisModal({
               {phase === "analyzing" && (
                 <AnalyzingView
                   items={items}
+                  queueAudioMap={queueAudioMap}
                   isCompleting={isCompleting}
                   onRetryItem={onRetryItem}
                   onSkipItem={onSkipItem}
@@ -1043,6 +1092,7 @@ export default function SessionAnalysisModal({
                 <ReviewView
                   key={`review-${completedSession.id}`}
                   session={completedSession}
+                  answerAudioMap={answerAudioMap}
                   saveError={saveError}
                   isRetryingSave={isRetryingSave}
                   onRetrySave={onRetrySave}

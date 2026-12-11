@@ -65,7 +65,11 @@ export interface UseVisionCoachReturn {
   isDetecting: boolean;
   /** Non-null if MediaPipe failed to initialise. */
   error: string | null;
-  /** Recalibrates upright posture baseline to the user's current sitting position. */
+  /** Starts a guided 1.5s calibration capture for upright posture + eye gaze baseline. */
+  startCalibration: () => void;
+  /** Cancels an active guided calibration capture without overwriting previous baselines. */
+  cancelCalibration: () => void;
+  /** Immediately sets current posture & gaze as baseline (legacy instant fallback). */
   calibratePosture: () => boolean;
   /** Resets cumulative session counters and nudge timers. */
   resetSession: () => void;
@@ -135,6 +139,14 @@ export function useVisionCoach(
   const lastUpdateMsRef = useRef<number>(0);
   const lastVideoTimeRef = useRef<number>(-1);
   const lastTimestampMsRef = useRef<number>(0);
+
+  const startCalibration = useCallback(() => {
+    getAnalyzer().startCalibration();
+  }, [getAnalyzer]);
+
+  const cancelCalibration = useCallback(() => {
+    getAnalyzer().cancelCalibration();
+  }, [getAnalyzer]);
 
   const calibratePosture = useCallback(() => {
     return getAnalyzer().calibratePosture();
@@ -355,6 +367,8 @@ export function useVisionCoach(
     bootStage: !enabled ? "idle" : bootStage,
     isDetecting: isActive && isModelReady,
     error,
+    startCalibration,
+    cancelCalibration,
     calibratePosture,
     resetSession,
   };

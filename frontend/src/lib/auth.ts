@@ -2,16 +2,18 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
 import type { ObjectId } from "mongodb";
+import {
+  LOCAL_USER,
+  LOCAL_USER_ID,
+  isAuthEnabled,
+  type AuthUser,
+} from "@/lib/authConfig";
 import { getDb } from "@/lib/mongodb";
+
+export { LOCAL_USER, LOCAL_USER_ID, isAuthEnabled, type AuthUser };
 
 export const SESSION_COOKIE_NAME = "vokal_session";
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-
-export interface AuthUser {
-  id: string;
-  name: string;
-  email: string;
-}
 
 interface UserDoc {
   _id: ObjectId;
@@ -105,6 +107,10 @@ export function clearSessionCookie(response: NextResponse): void {
 }
 
 export async function getCurrentUser(): Promise<AuthUser | null> {
+  if (!isAuthEnabled()) {
+    return LOCAL_USER;
+  }
+
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;

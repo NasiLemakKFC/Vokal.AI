@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="560" viewBox="0 0 980 560">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .term { fill: #0f172a; stroke: #334155; stroke-width: 1.5; rx: 10; }
+      .bar { fill: #1e293b; }
+      .title { font: 600 12.5px 'Segoe UI', Arial, sans-serif; fill: #cbd5e1; }
+      .cmd { font: 700 12.5px Consolas, 'Courier New', monospace; fill: #38bdf8; }
+      .pass { font: 700 12px Consolas, 'Courier New', monospace; fill: #4ade80; }
+      .out { font: 400 11.8px Consolas, 'Courier New', monospace; fill: #e2e8f0; }
+      .dim { font: 400 11.5px Consolas, 'Courier New', monospace; fill: #94a3b8; }
+      .badge { fill: #064e3b; stroke: #10b981; stroke-width: 1; rx: 4; }
+      .badge-txt { font: 700 11px Consolas, monospace; fill: #6ee7b7; }
+    </style>
+  </defs>
+
+  <rect width="980" height="560" class="bg"/>
+  <rect x="14" y="14" width="952" height="532" class="term"/>
+  <path d="M 14 24 Q 14 14 24 14 L 956 14 Q 966 14 966 24 L 966 48 L 14 48 Z" class="bar"/>
+  <circle cx="36" cy="31" r="6" fill="#ef4444"/>
+  <circle cx="56" cy="31" r="6" fill="#f59e0b"/>
+  <circle cx="76" cy="31" r="6" fill="#22c55e"/>
+  <text x="490" y="35" class="title" text-anchor="middle">Vokal.AI — Automated Test &amp; Static Verification Log (PowerShell)</text>
+
+  <!-- 1. Frontend Unit Tests -->
+  <text x="34" y="76" class="cmd">&gt; npm --prefix frontend run test:unit</text>
+  <text x="34" y="96" class="pass">PASS</text>
+  <text x="78" y="96" class="out">All unit tests (STAR, keywords, scoring, 3/5/7Q, LLM grounding, auth flag, local store)</text>
+
+  <!-- 2. Backend Speech Unit Tests -->
+  <text x="34" y="128" class="cmd">&gt; python -m unittest discover -s backend -p "test_*.py" -v</text>
+  <text x="34" y="147" class="out">test_build_transcript_strips_fillers_but_keeps_raw (SpeechModuleTests) ... </text><text x="582" y="147" class="pass">ok</text>
+  <text x="34" y="165" class="out">test_detect_fillers_handles_english_manglish_contextual_like_and_soft ... </text><text x="582" y="165" class="pass">ok</text>
+  <text x="34" y="183" class="out">test_detect_pauses_and_fluency_score_caps (SpeechModuleTests) ............ </text><text x="582" y="183" class="pass">ok</text>
+  <text x="34" y="201" class="out">test_preprocess_audio_timeout_raises_runtime_error (SpeechModuleTests) ... </text><text x="582" y="201" class="pass">ok</text>
+  <text x="34" y="219" class="out">test_speaking_rate_excludes_fillers (SpeechModuleTests) .................. </text><text x="582" y="219" class="pass">ok</text>
+  <text x="34" y="238" class="pass">Ran 5 tests in 0.022s — OK</text>
+
+  <!-- 3. API Integration Tests -->
+  <text x="34" y="270" class="cmd">&gt; npm --prefix frontend run test:api</text>
+  <text x="34" y="290" class="pass">PASS</text><text x="74" y="290" class="out">Unauthenticated /api/auth/me, /api/sessions, /api/interview/* &amp; /api/speech return 401 (3/3)</text>
+  <text x="34" y="308" class="pass">PASS</text><text x="74" y="308" class="out">Signup validation (400), User A signup + session cookie (201), duplicate signup (409) (3/3)</text>
+  <text x="34" y="326" class="pass">PASS</text><text x="74" y="326" class="out">Login rejects wrong password (401), accepts valid credentials (200), /api/auth/me (200) (3/3)</text>
+  <text x="34" y="344" class="pass">PASS</text><text x="74" y="344" class="out">Empty sessions (200), invalid payload (400), POST persists STAR session (201), GET returns (4/4)</text>
+  <text x="34" y="362" class="pass">PASS</text><text x="74" y="362" class="out">Multi-user isolation (User B blocked), owner DELETE (200), logout invalidates cookie (401) (3/3)</text>
+  <text x="34" y="383" class="pass">Results: 16 passed, 0 failed</text>
+
+  <!-- 4. Static Checks -->
+  <text x="34" y="415" class="cmd">&gt; npx tsc -p frontend/tsconfig.json --noEmit &amp;&amp; npm --prefix frontend run lint</text>
+  <text x="34" y="435" class="pass">PASS</text><text x="74" y="435" class="out">TypeScript compiler check exited with code 0 (0 errors)</text>
+  <text x="34" y="453" class="pass">PASS</text><text x="74" y="453" class="out">ESLint exited with code 0 (0 errors, 0 warnings)</text>
+
+  <!-- Summary Footer Badges -->
+  <rect x="34" y="486" width="212" height="32" class="badge"/>
+  <text x="140" y="506" class="badge-txt" text-anchor="middle">UNIT (FE): ALL PASS</text>
+
+  <rect x="262" y="486" width="212" height="32" class="badge"/>
+  <text x="368" y="506" class="badge-txt" text-anchor="middle">SPEECH (BE): 5/5 PASS</text>
+
+  <rect x="490" y="486" width="216" height="32" class="badge"/>
+  <text x="598" y="506" class="badge-txt" text-anchor="middle">API INTEGR.: 16/16 PASS</text>
+
+  <rect x="722" y="486" width="224" height="32" class="badge"/>
+  <text x="834" y="506" class="badge-txt" text-anchor="middle">TSC + LINT: 0 ERRORS</text>
+</svg>

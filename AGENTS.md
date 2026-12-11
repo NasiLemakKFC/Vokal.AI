@@ -97,7 +97,7 @@ WORKSHOP 2/
 - **Client-Side Vision (Module 4):** `@mediapipe/tasks-vision` (`FaceLandmarker` with blendshapes/iris + `PoseLandmarker` for shoulder tilt, slouch, lean-in). **Video never leaves the browser.**
 - **Speech Backend (Modules 2 & 5):** FastAPI + `faster-whisper` running Mesolitica's `malaysian-whisper-small-v3` (CTranslate2 int8) + `librosa` RMS pause analysis.
 - **LLM Waterfall (Modules 1 & 3):** `Groq` → `Gemini` → `Ollama` → deterministic offline rule-based fallback (`resolveLlmProvider` / `invokeLlmJson` in `llmProvider.ts`).
-- **Database:** MongoDB (`practice_sessions`, `users`) via singleton in `src/lib/mongodb.ts`.
+- **Database & Auth:** Optional MongoDB (`practice_sessions`, `users`) via `src/lib/mongodb.ts` with automatic local JSON fallback (`src/lib/localSessionStore.ts` → `frontend/.data/sessions.json`) when `MONGODB_URI` is unset. Auth (`/login`, `/signup`, HTTP-only cookies) is gated behind `AUTH_ENABLED=true` (disabled by default for frictionless local team demos).
 
 ### End-to-End Session Flow
 1. Candidate configures target (`company`/`role`/`general`), session length (`3`/`5`/`7`Q), experience level (`internship`/`fresh_grad`/`junior`), optional JD & PDF resume → `POST /api/interview/prepare`.

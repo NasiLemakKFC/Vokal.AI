@@ -2,13 +2,29 @@ import { NextResponse } from "next/server";
 import {
   createAuthSession,
   hashPassword,
+  isAuthEnabled,
   setSessionCookie,
 } from "@/lib/auth";
 import { getDb } from "@/lib/mongodb";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rateLimit";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request: Request) {
+  if (!isAuthEnabled()) {
+    return NextResponse.json(
+      { error: "Authentication is currently disabled." },
+      { status: 403 }
+    );
+  }
+  const rl = checkRateLimit(`signup:${getClientIp(request)}`, 8, 10 * 60_000);
+  if (!rl.allowed) {
+    return rateLimitResponse(
+      rl.retryAfterSec,
+      "Too many signup attempts. Please wait a few minutes and try again."
+    );
+  }
+
   try {
     const body = (await request.json().catch(() => null)) as {
       name?: unknown;
@@ -35,9 +51,9 @@ export async function POST(request: Request) {
       );
     }
 
-    if (password.length < 6) {
+    if (password.length < 8) {
       return NextResponse.json(
-        { error: "Password must be at least 6 characters." },
+        { error: "Password must be at least 8 characters." },
         { status: 400 }
       );
     }

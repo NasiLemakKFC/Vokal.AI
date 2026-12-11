@@ -1,75 +1,73 @@
-# Vokal.AI (InterViewAI)
+# Vokal.ai (InterViewAI)
 
-A privacy-first, multimodal AI mock interview coach for practicing behavioral (**STAR** — Situation, Task, Action, Result) interviews. It combines **resume & job description alignment**, **tailored question generation**, **real-time browser computer vision** (eye contact & posture), **Malaysian-tuned speech transcription & fluency analysis**, and **bilingual (EN + BM) STAR & keyword feedback**.
+A privacy-first, real-time multimodal AI mock interview coach built for Malaysian university students and CS/IT job seekers preparing for behavioral (**STAR** — Situation, Task, Action, Result) interviews.
+
+Built for **FTMK Workshop II (BITU 3973)**, Universiti Teknikal Malaysia Melaka (UTeM).
 
 ---
 
-## How It Works
+## Key Capabilities
 
-### 1. Pre-Session Setup & Resume Tailoring (`/interview`)
-- Expand the **Interview setup & resume check** card at the top of `/interview`.
-- Pick a mode (**Specific company**, **General job role**, or **General interview**), optionally paste a Job Description, and add your resume (**Upload PDF** or **Paste text**).
-- PDF text is extracted in memory on the server via `unpdf` (`POST /api/interview/parse-resume`) — no resume file is saved to disk.
-- Clicking **Analyze fit & generate questions** calls `POST /api/interview/prepare`, which runs your configured AI provider (**Groq**, **Gemini**, or **Ollama**) or falls back automatically to the built-in offline NLP generator:
-  - Produces a **Resume & JD Tailoring Report** (`matchScore`, verdict, matched vs. missing skills, and actionable tips), deterministically grounded against your actual resume text to prevent JD-to-resume hallucinations.
-  - Generates a balanced **STAR question set**: **Q1 (`Resume Deep-Dive`)** probing a real project/metric from your resume, **Q2 (`JD Gap`)** testing a missing skill from the job description, and **Q3+ (`Role Behavioral`)** anchored to role/company responsibilities.
+### 1. Pre-Session Setup, Presets & Resume Tailoring (`/interview`)
+- Configure target mode (**Specific company**, **General job role**, or **General interview**), session length (**3 / 5 / 7 questions**), and candidate level (**Internship**, **Fresh Grad**, **Junior**).
+- Upload a **PDF resume** (parsed in memory via `unpdf` on `POST /api/interview/parse-resume` — never saved to disk) or paste text, plus an optional Job Description.
+- Save and reload reusable **Setup Presets** locally in the browser across different question lengths, or clear JD/resume cleanly in one click.
+- **Pre-Flight Readiness Check**: Inspect Camera/Vision AI, Microphone (with a live voice level meter), and Speech AI backend health before recording.
+- **Anti-Hallucination Tailoring (`POST /api/interview/prepare`)**: Runs a multi-provider LLM waterfall (**Groq → Gemini → Ollama → Offline NLP**) to produce a grounded match report and balanced STAR questions (**Resume Deep-Dive**, **JD Gap**, and **Role Behavioral**).
 
-### 2. Live Practice Room (`/interview`)
-- **Client-Side Computer Vision (`@mediapipe/tasks-vision`)**: Runs 100% locally in your browser via WebGL/WASM (`FaceLandmarker` + `PoseLandmarker`). **No webcam video ever leaves the browser.**
-  - **Eye Contact & Gaze**: Combines head orientation (yaw/pitch), face blendshapes (`eyeLook*`), and iris landmarks with blink filtering (`eyeBlink*`) so natural blinking does not hurt your score.
-  - **Posture & Lean-In**: Auto-calibrates an upright baseline over the first 1.5 seconds and tracks shoulder tilt, slouching, and leaning too close to the camera.
-  - **Live Cues**: Optional minimal wireframe overlay, camera-anchored visual nudges (`Look at camera`, `Eyes up`, `Sit upright`, `Level shoulders`, `Move back`) with green confirmation once fixed, repeating Web Audio chimes (best with earphones), and configurable nudge delay (`1.5s`, `3s`, `5s`).
-- **Audio Capture & Live Transcript**: Record voice answers per question in the browser (`useAudioRecorder`), choose speech mode (**English (MY)** or **Mixed (BM+EN)**), or type/paste an answer directly in the transcript box for instant live STAR & keyword preview.
+### 2. Live Practice Studio (`/interview`)
+- **100% Client-Side Computer Vision (`@mediapipe/tasks-vision`)**: `FaceLandmarker` (iris/gaze + blink filtering) and `PoseLandmarker` (shoulder tilt, slouch, lean-in) run entirely in the browser via WebGL/WASM. **Zero webcam video ever leaves the device.**
+  - Auto-calibrates upright posture, includes a 3-second recording-start grace window, emits visual + optional chime nudges, and records 5-second presence timeline buckets.
+- **Voice Capture & Background Transcription**: Records at 48 kbps (`useAudioRecorder`), supports **English (MY)** and **Mixed (BM+EN)** modes, and queues completed answers to Malaysian Whisper in the background (`useBackgroundTranscription`) while you move to the next question.
+- **Interactive Interviewer Coaching**: Includes browser TTS question read-aloud, a 15-second prep countdown, 1:30–2:30 pacing cues, live EN/BM STAR checklist, and contextual **Interviewer Follow-Up Probes** when a STAR pillar is missing or brief.
 
-### 3. Post-Session Analysis & Reports (`/reports`)
-- Clicking **Finish & analyze** runs a 1-by-1 evaluation modal across every answered question:
-  1. **Speech-to-Text & Fluency** (`POST /api/speech` → FastAPI `POST /analyze-speech`): Preprocesses audio via `ffmpeg` (`16 kHz` mono + `highpass=f=80`), transcribes with `faster-whisper` (`mesolitica/malaysian-whisper-small-v3` `int8` when converted, else `small`), measures WPM, detects `librosa` silence pauses (`> 2.0s`), and counts English + Manglish fillers (`um`, `uh`, `like`, `you know`, `lah`, `leh`, `lor`, `kan`, etc.), stripping fillers into `clean_text`.
-  2. **STAR & Keyword NLP** (`analyzeAnswer`): Classifies Situation/Task/Action/Result sentences, evaluates keyword coverage against the active question, job description, and role taxonomy (supporting English and Bahasa Melayu cues), and produces personalized tips.
-  3. **Vision Snapshot Merge**: Combines eye contact %, posture %, and nudge counts from the webcam session.
-- Results are saved to browser `localStorage` (`vokal-module3-completed-sessions-v1`) and can be inspected in the **Session STAR Review** modal or on **`/reports`** (including the saved **Resume & job description alignment** disclosure).
+### 3. Hybrid STAR Evaluation, Audio Replay & Scalable Reports (`/reports`)
+- **Malaysian-Tuned Speech & Fluency (`backend/`)**: FastAPI + `faster-whisper` (`mesolitica/malaysian-whisper-small-v3` CTranslate2 `int8`) + `ffmpeg` + `librosa` RMS pause detection (≥2.0s), WPM, and English + Manglish (`lah`, `leh`, `lor`, `kan`) filler breakdown.
+- **Hybrid Semantic STAR Rubric (`POST /api/interview/evaluate`)**: Combines instant EN/BM regex classification with post-session LLM grading (0–100 S/T/A/R pillar scores, prompt relevance, ownership, STAR time balance, and grounded "How to say it better" rewrites).
+- **Post-Session Review (`SessionAnalysisModal`)**: Includes **in-memory audio replay** with clickable jump chips synced to detected long pauses, plus immediate follow-up playback.
+- **Scalable Session Reports (`/reports`) & Home (`/`)**:
+  - Backed by **MongoDB** (`/api/sessions` with server-side search, mode filtering, sorting, and pagination).
+  - Features multi-session `ProgressTrendChart` on Home, KPI deltas vs. prior session, color-coded annotated transcripts (STAR tags + fillers + Manglish + pauses), presence timeline, Print/Save PDF, and one-click **Retry weakest question**.
+- **Accounts & 1-Click Demo**: HTTP-only cookie auth (`/login`, `/signup`), **Account Settings** modal, and a **1-click Try Demo Account** pre-seeded with realistic STAR sessions.
 
 ---
 
 ## Architecture
 
 ```text
-┌──────────────────────────────────────────────────────────────────────┐
-│                      BROWSER (Next.js App Router)                    │
-│                                                                      │
-│  Setup Card ──► PDF (.pdf) ──► POST /api/interview/parse-resume      │
-│             └─► Target/JD + Resume ──► POST /api/interview/prepare   │
-│                                                                      │
-│  Webcam (720p) ──► WebcamFeed + useVisionCoach                       │
-│                    ├─ MediaPipe FaceLandmarker & PoseLandmarker      │
-│                    └─ Wireframe Overlay + VisualNudge + Web Audio    │
-│                       (100% client-side; zero video uploaded)        │
-│                                                                      │
-│  Mic Audio ──► useAudioRecorder ──► POST /api/speech                 │
-│                                           │                          │
-│  Module 3 NLP & localStorage ◄────────────┼───────────┘              │
-└───────────────────────────────────────────┼──────────────────────────┘
-                                            │ Audio Blob only
-                                            ▼
-┌──────────────────────────────────────────────────────────────────────┐
-│                PYTHON SPEECH BACKEND (FastAPI :8000)                 │
-│                                                                      │
-│  POST /analyze-speech                                                │
-│    ├─ ffmpeg (16 kHz mono WAV + highpass=f=80)                       │
-│    ├─ faster-whisper (malaysian-whisper-small-v3 int8 / small)       │
-│    ├─ librosa RMS silence-based pause detection (> 2.0s)             │
-│    └─ WPM, EN + Manglish filler counts & fluency score               │
-└──────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────┐
+│                       BROWSER (Next.js App Router)                      │
+│                                                                         │
+│  Auth (/login, /signup, 1-click Demo) ──► HTTP-only Cookie Sessions     │
+│  Setup + Pre-Flight ──► /api/interview/parse-resume & /prepare          │
+│                                                                         │
+│  Webcam ──► MediaPipe FaceLandmarker + PoseLandmarker                   │
+│             └─ Eye contact, posture nudges, 5s timeline (100% local)    │
+│                                                                         │
+│  Mic Audio (48 kbps) ──► Background Queue ──► POST /api/speech          │
+│  Post-Session Review ──► /api/interview/evaluate ──► /api/sessions      │
+│                          └─ In-memory Audio Replay + Pause Jumps        │
+└───────────────────────────────┬──────────────────────────┬──────────────┘
+                                │ Audio Blob + Secret      │ HTTPS / Driver
+                                ▼                          ▼
+┌──────────────────────────────────────────┐   ┌──────────────────────────┐
+│   PYTHON SPEECH SERVICE (FastAPI :8000)  │   │     MONGODB (Atlas)      │
+│  • GET /health · POST /analyze-speech    │   │  • users                 │
+│  • ffmpeg (16 kHz mono + highpass=f=80)  │   │  • practice_sessions     │
+│  • faster-whisper (Malaysian small-v3)   │   └──────────────────────────┘
+│  • librosa RMS long pauses + Manglish    │
+└──────────────────────────────────────────┘
 ```
 
 ---
 
 ## Tech Stack
 
-- **Frontend**: Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS v4, Framer Motion, Lucide React, Material Symbols
-- **Resume & AI Orchestration**: `unpdf` (PDF parsing), native `fetch` adapters for Groq, Gemini API, and Ollama + rule-based offline fallback
+- **Frontend**: Next.js 16.4.5 (App Router), React 19, TypeScript 5, Tailwind CSS v4, Framer Motion 14, `unpdf`
 - **Client-Side Vision**: `@mediapipe/tasks-vision` (`FaceLandmarker` + `PoseLandmarker`), Web Audio API
-- **Speech Backend**: Python 3.10 / 3.11, FastAPI, Uvicorn, `faster-whisper` (CTranslate2), `librosa`, `soundfile`, `ffmpeg`
-- **Storage**: Browser `localStorage` (active session persistence) + `mongodb` driver (`src/lib/mongodb.js` helper available)
+- **Speech Backend**: Python 3.10/3.11, FastAPI, Uvicorn, `faster-whisper` (CTranslate2), `librosa`, `soundfile`, `ffmpeg`
+- **AI Providers**: Groq → Gemini → Ollama → deterministic offline NLP fallback
+- **Database & Auth**: MongoDB (`practice_sessions`, `users`), scrypt password hashing, HMAC-signed HTTP-only session cookies, sliding-window API rate limiting
 
 ---
 
@@ -77,8 +75,9 @@ A privacy-first, multimodal AI mock interview coach for practicing behavioral (*
 
 - **Node.js** 20+ and **npm**
 - **Python** 3.10 or 3.11
-- **`ffmpeg`** available on `PATH` (Windows: `winget install Gyan.FFmpeg`, then open a new terminal)
-- **Chrome** or **Edge** (for webcam/microphone `getUserMedia` and WebGL MediaPipe)
+- **`ffmpeg`** on `PATH` (Windows: `winget install Gyan.FFmpeg`)
+- **MongoDB** (Atlas connection string or local instance)
+- **Chrome** or **Edge** (WebGL MediaPipe + `getUserMedia`)
 
 ---
 
@@ -92,8 +91,7 @@ python -m venv venv
 .\venv\Scripts\activate            # macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
 
-# Optional (once, recommended for Malaysian English & Manglish):
-# Converts mesolitica/malaysian-whisper-small-v3 -> CTranslate2 int8
+# Recommended (once) — convert Malaysian Whisper small-v3 to CTranslate2 int8:
 pip install --index-url https://download.pytorch.org/whl/cpu torch
 pip install transformers
 python convert_malaysian_whisper.py
@@ -102,40 +100,11 @@ python convert_malaysian_whisper.py
 uvicorn main:app --port 8000
 ```
 
-Verify it is running at `http://localhost:8000/health` (returns `status`, active `model`, and `device`).
-
-> **Note:** The frontend works standalone for setup, resume tailoring, webcam vision coaching, and typed answers even if the speech backend is not running — you only need port `8000` when recording voice answers.
-
-**Useful backend environment variables:**
-- `WHISPER_MODEL` — override the model name or path (defaults to `backend/models/malaysian-whisper-small-v3-ct2` if present, otherwise `small`)
-- `WHISPER_DEVICE` — set `cuda` to opt into GPU (defaults to CPU `int8`)
-- `WHISPER_LANGUAGE` — default `en` (`auto` for mixed BM+EN)
-- `PRELOAD_MODEL=0` — skip loading Whisper at server startup
-
----
+Check `http://localhost:8000/health` to confirm model and device status. A `backend/Dockerfile` is also included for containerized deployment.
 
 ### 2. Configure & Start the Frontend (`frontend/`)
 
-Copy `frontend/.env.example` to `frontend/.env.local` (never commit `.env.local`):
-
-```env
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-FASTAPI_BACKEND_URL=http://localhost:8000
-
-# AI Provider for Resume Tailoring & Question Generation
-# Options: auto | groq | gemini | ollama | offline
-AI_PROVIDER=auto
-GROQ_API_KEY=your_groq_api_key_here
-GROQ_MODEL=openai/gpt-oss-20b
-GEMINI_API_KEY=your_gemini_api_key_here
-GEMINI_MODEL=gemini-2.5-flash-lite
-
-# Optional local Ollama (uncomment only if Ollama is installed and running)
-# OLLAMA_BASE_URL=http://127.0.0.1:11434
-# OLLAMA_MODEL=qwen2.5:3b
-```
-
-Install dependencies and start the Next.js dev server:
+Copy `frontend/.env.example` to `frontend/.env.local` and fill in your MongoDB URI, auth secret, and optional LLM API keys (`GROQ_API_KEY` / `GEMINI_API_KEY`).
 
 ```powershell
 cd frontend
@@ -143,23 +112,22 @@ npm install
 npm run dev
 ```
 
-Open **`http://localhost:3000/interview`** and grant camera/microphone permissions when prompted.
-
-> **Important:** Restart `npm run dev` whenever you edit `frontend/.env.local`.
+Open **`http://localhost:3000/login`** — sign up, sign in, or click **Try Demo Account** for an instant pre-populated walkthrough.
 
 ---
 
-## AI Provider Options (`AI_PROVIDER`)
+## Verification Commands
 
-| Setting | Model Default | Notes |
-|---|---|---|
-| `auto` (default) | — | Tries **Groq** → **Gemini** → explicit **Ollama** (`OLLAMA_BASE_URL`/`OLLAMA_MODEL` set) → **Offline NLP** |
-| `groq` | `openai/gpt-oss-20b` | Fast cloud inference, strict JSON Schema (`reasoning_effort: "low"`), zero local CPU/GPU load |
-| `gemini` | `gemini-2.5-flash-lite` | Cloud fallback via `generativelanguage.googleapis.com` JSON mode |
-| `ollama` | `qwen2.5:3b` | Fully offline local LLM via `http://127.0.0.1:11434/api/chat` |
-| `offline` | `rule-based-nlp` | Instant keyword/taxonomy matching + curated role/resume templates; zero API key needed |
+```powershell
+# Frontend (inside frontend/)
+npm run test:unit          # Unit tests (STAR, keywords, scoring, 3/5/7Q, LLM grounding)
+npx tsc --noEmit           # TypeScript strict check
+npm run lint               # ESLint
+npx next build --webpack   # Production build check
 
-To avoid hitting rate limits or wasting tokens, inputs are compacted server-side (max `2,400` chars JD, `3,000` chars resume) and identical inputs are fingerprinted on the client unless you click **Regenerate questions** / **New angle**.
+# Backend (inside backend/)
+pytest                     # Speech & filler analysis tests
+```
 
 ---
 
@@ -167,14 +135,16 @@ To avoid hitting rate limits or wasting tokens, inputs are compacted server-side
 
 | Route / Endpoint | Purpose |
 |---|---|
-| `/` | Home dashboard — latest score deltas and recent sessions |
-| `/interview` | Practice Room — setup card, webcam vision coach, audio recorder, and live Module 3 NLP |
-| `/reports` | Session reports — overall/pillar scores, STAR breakdown, speech/vision telemetry, transcript, and resume fit summary |
-| `POST /api/interview/parse-resume` | Extracts clean text from uploaded `.pdf` resumes (limit `5 MB`) |
-| `POST /api/interview/prepare` | Checks resume vs. JD alignment and generates tailored STAR questions |
-| `POST /api/speech` | Next.js proxy forwarding audio recordings to FastAPI `:8000/analyze-speech` |
-| `GET http://localhost:8000/health` | Speech backend health, active Whisper model, and device |
-| `POST http://localhost:8000/analyze-speech` | Whisper ASR + WPM, filler word, long-pause, and fluency analysis |
+| `/` | Home dashboard — KPIs, `ProgressTrendChart`, recent sessions |
+| `/interview` | Practice Studio — setup, presets, pre-flight check, live vision/voice coaching |
+| `/reports` | Scalable Session Reports — searchable/paginated switcher, STAR/speech/vision breakdown, PDF export |
+| `/login`, `/signup` | Authentication + 1-click Demo Account |
+| `POST /api/auth/login`, `/signup`, `/logout`, `/demo`, `GET /me`, `PATCH /account` | Auth, demo seeding, and account settings |
+| `POST /api/interview/parse-resume` | In-memory PDF text extraction (max 5 MB) |
+| `POST /api/interview/prepare` | Resume/JD fit report + tailored 3/5/7Q STAR generation |
+| `POST /api/interview/evaluate` | Hybrid LLM semantic STAR rubric & grounded rewrite |
+| `GET / POST /api/sessions`, `DELETE /api/sessions/[id]` | MongoDB session persistence, search, filtering, and pagination |
+| `GET / POST /api/speech` | Authenticated proxy to FastAPI `/health` and `/analyze-speech` |
 
 ---
 
@@ -183,54 +153,31 @@ To avoid hitting rate limits or wasting tokens, inputs are compacted server-side
 ```text
 .
 ├── README.md
-├── AGENTS.md                        # Contributor & architecture notes
+├── AGENTS.md                        # Project intelligence guide
+├── modules_to_be_developed.md       # Core 6 functional modules spec
+├── TASK_LIST.md                     # Completed milestone checklist
 ├── backend/
-│   ├── main.py                      # FastAPI server (/health, POST /analyze-speech)
-│   ├── speech_module.py             # Whisper ASR + fluency & filler detection
-│   ├── convert_malaysian_whisper.py # Converts mesolitica/malaysian-whisper-small-v3 -> CTranslate2 int8
-│   ├── requirements.txt             # Python dependencies
-│   └── README.md                    # Speech backend reference
+│   ├── main.py                      # FastAPI server (/health, /analyze-speech)
+│   ├── speech_module.py             # Malaysian Whisper ASR + Manglish/pause fluency
+│   ├── convert_malaysian_whisper.py # CTranslate2 int8 converter
+│   ├── Dockerfile / .env.example    # Container & env templates
+│   └── test_speech_module.py        # Backend unit tests
 └── frontend/
-    ├── next.config.ts               # Next.js config (serverExternalPackages: ["unpdf"], redirects)
-    ├── package.json
-    ├── .env.example
+    ├── next.config.ts               # Security headers, unpdf external, redirects
+    ├── .env.example                 # Frontend environment template
+    ├── scripts/                     # test-unit.mjs, test-api.mjs
     └── src/
-        ├── app/
-        │   ├── (dashboard)/
-        │   │   ├── page.tsx         # Home overview (/)
-        │   │   ├── interview/       # Practice Room (/interview)
-        │   │   └── reports/         # Session Reports (/reports)
-        │   └── api/
-        │       ├── speech/          # Proxy to FastAPI /analyze-speech
-        │       └── interview/
-        │           ├── parse-resume/# PDF text extraction (unpdf)
-        │           └── prepare/     # Resume check + AI/offline question generation
-        ├── components/interview/    # SessionSetupCard, QuestionPrompt, StarChecklist,
-        │                            # CandidateVideoFeed, WebcamFeed, ControlDock,
-        │                            # Module3Analysis, SessionAnalysisModal, VisualNudge
-        ├── hooks/                   # useVisionCoach, useAudioRecorder, useMediaDevices, useFaceMesh
-        └── lib/
-            ├── interview/           # types.ts, llmProvider.ts, offlineGenerator.ts
-            ├── nlp/                 # analyze.ts, star.ts, keywords.ts, taxonomy.ts, sessionStore.ts
-            ├── vision/              # MediaPipeSetup.ts, visionCoach.ts, visionOverlay.ts, nudgeSound.ts
-            ├── speechApi.ts         # Typed client for /api/speech
-            └── mongodb.js           # MongoDB client singleton
+        ├── app/                     # (auth), (dashboard), api/*, error.tsx, not-found.tsx
+        ├── components/              # interview/*, reports/*, layout/*, ui/*
+        ├── hooks/                   # useAuth, useAudioRecorder, useBackgroundTranscription,
+        │                            # useInterviewPrep, useSessionReportBrowser, useVisionCoach
+        └── lib/                     # interview/*, nlp/*, vision/*, auth.ts, mongodb.ts, rateLimit.ts
 ```
 
 ---
 
-## Tuning & Customization
+## Troubleshooting
 
-- **Eye Contact & Posture Thresholds**: Edit `DEFAULT_VISION_CONFIG` in `frontend/src/lib/vision/visionCoach.ts` (tilt angle, slouch drop ratio, lean-in ratio, gaze sensitivity, blink threshold, nudge delay).
-- **Whisper & Filler Rules**: Edit `CONFIG`, `FILLER_PROMPT`, and `FILLER_HOTWORDS` in `backend/speech_module.py` (ideal WPM band `120–160`, long pause threshold `2.0s`, VAD sensitivity, English/Manglish filler sets).
-- **Skill Taxonomy & Synonyms**: Edit `frontend/src/lib/nlp/taxonomy.ts` and `frontend/src/lib/nlp/keywords.ts`.
-
----
-
-## Troubleshooting & Practical Tips
-
-- **`[browser] W... gl_context.cc / face_landmarker_graph.cc` in terminal**: Normal MediaPipe WebAssembly startup logs mirrored by Next.js — not errors.
-- **Speech analysis returns `502`**: Start the Python backend (`uvicorn main:app --port 8000` inside `backend/`) and verify `FASTAPI_BACKEND_URL=http://localhost:8000` in `frontend/.env.local`.
-- **PDF upload says no selectable text**: The PDF is likely a scanned image. Switch to the **Paste text** tab inside the setup card.
-- **Audio chimes bleed into recordings**: Wear earphones when **Chime** is enabled so the browser chime isn't picked up by your microphone.
-- **Laptop thermals**: Running local Whisper (`faster-whisper`) + webcam MediaPipe (and optionally local Ollama) concurrently is CPU-intensive; keep cooling active during extended sessions.
+- **Speech AI shows offline**: Start FastAPI (`uvicorn main:app --port 8000` in `backend/`) and click **Retry** in the Pre-Flight bar. Typed answers still work even without the speech server.
+- **Audio chimes bleed into recordings**: Wear earphones when **Chime** is enabled.
+- **Laptop thermals**: Running local Whisper + MediaPipe concurrently is CPU-intensive; keep cooling active during extended local sessions.

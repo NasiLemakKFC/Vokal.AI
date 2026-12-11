@@ -1,5 +1,9 @@
+import { getCurrentUser } from "@/lib/auth";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rateLimit";
 import { evaluateStarWithLlm } from "@/lib/interview/starEvaluator";
 import type { ExperienceLevel } from "@/lib/interview/types";
+
+export const maxDuration = 60;
 
 function sanitizeLevel(value: unknown): ExperienceLevel {
   if (value === "internship" || value === "fresh_grad" || value === "junior") {
@@ -14,6 +18,19 @@ function sanitizeText(value: unknown, maxLen: number): string {
 }
 
 export async function POST(req: Request) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return Response.json(
+      { evaluated: false, evaluation: null, error: "Unauthorized", reason: "Unauthorized" },
+      { status: 401 }
+    );
+  }
+
+  const rl = checkRateLimit(`evaluate:${user.id}`, 40, 5 * 60_000);
+  if (!rl.allowed) {
+    return rateLimitResponse(rl.retryAfterSec);
+  }
+
   let body: unknown;
   try {
     body = await req.json();

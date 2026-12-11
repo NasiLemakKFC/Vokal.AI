@@ -13,10 +13,13 @@ Malaysian English / Manglish support:
 """
 
 import json
+import logging
 import os
 import re
 import tempfile
 from pathlib import Path
+
+logger = logging.getLogger("vokal.speech")
 
 BASE_DIR = Path(__file__).resolve().parent
 LOCAL_MALAYSIAN_MODEL = BASE_DIR / "models" / "malaysian-whisper-small-v3-ct2"
@@ -34,18 +37,15 @@ def _default_model_size() -> str:
 # ---------------------------------------------------------------------------
 # SETTINGS (tuned for Malaysian English, Manglish & technical interviews)
 # ---------------------------------------------------------------------------
-# Nudges Whisper to keep both English fillers ("um", "uh") and Malaysian
-# particles ("lah", "kan") instead of dropping or rewriting them.
+# Keep the prompt short and neutral so it nudges Whisper to preserve fillers
+# ("um", "uh", "lah") without bleeding topic-specific words into unrelated answers.
 FILLER_PROMPT = (
-    "Umm, so, uh, actually lah, during my internship at UTeM, I was, like, "
-    "debugging the Python API and SQL database, you know, um, then kan, "
-    "we fixed the server bug lah. Hmm, okay, so basically, let me explain."
+    "Um, so, uh, let me explain. Actually, you know, we worked on it lah, "
+    "hmm, and then fixed the issue."
 )
-FILLER_HOTWORDS = (
-    "Umm, uh, ah, hmm, lah, leh, lor, kan, actually, basically, like, you know, "
-    "API, SQL, Git, GitHub, Python, JavaScript, TypeScript, React, Next.js, "
-    "database, backend, frontend, debugging, deployment, UTeM, FTMK, FYP"
-)
+# Disabled by default: large hotword lists with short tokens ("ah", "uh", "lah",
+# "API", "SQL") bias faster-whisper's beam decoder on every chunk and spike WER.
+FILLER_HOTWORDS = None
 
 CONFIG = {
     "model_size": _default_model_size(),
@@ -53,13 +53,15 @@ CONFIG = {
     "initial_prompt": FILLER_PROMPT,
     "hotwords": FILLER_HOTWORDS,
     "whisper_options": {
-        "condition_on_previous_text": True,
+        "beam_size": 5,
+        "condition_on_previous_text": False,  # prevents one misheard word from cascading
         "vad_filter": True,
         "vad_parameters": {
-            "threshold": 0.35,              # default 0.50 drops softer / distant speech
-            "min_speech_duration_ms": 150,  # keeps brief fillers ("um", "lah") intact
-            "min_silence_duration_ms": 600,
-            "speech_pad_ms": 400,           # wider padding protects soft word starts/ends
+            "threshold": 0.40,              # balanced: rejects fan/room noise while keeping soft speech
+            "min_speech_duration_ms": 200,  # avoids triggering on short breath/click bursts
+            "max_speech_duration_s": 28.0,  # keeps every chunk cleanly inside Whisper's 30s window
+            "min_silence_duration_ms": 1000,  # splits on >=1s pauses so each clause decodes independently
+            "speech_pad_ms": 300,
         },
     },
     "sample_rate": 16000,            # Hz, the format Whisper prefers
@@ -152,6 +154,60 @@ def _load_mono_rms(wav_path: str):
     return audio, sr, rms
 
 
+def _audio_signal_stats(audio, rms=None) -> dict:
+    """Compute basic energy and dynamic-range diagnostics for an audio array."""
+    import numpy as np
+
+    if len(audio) == 0:
+        return {"rms_max": 0.0, "rms_p95": 0.0, "dynamic_range_db": 0.0}
+
+    if rms is None:
+        if len(audio) >= 256:
+            trimmed = audio.reshape(-1)[: (len(audio) // 256) * 256].reshape(-1, 256)
+            rms = np.sqrt(np.mean(trimmed ** 2, axis=1))
+        else:
+            rms = np.array([float(np.sqrt(np.mean(audio ** 2)))], dtype=np.float32)
+
+    if len(rms) == 0:
+        return {"rms_max": 0.0, "rms_p95": 0.0, "dynamic_range_db": 0.0}
+
+    rms_max = float(np.max(rms))
+    rms_p95 = float(np.percentile(rms, 95))
+    db = 20.0 * np.log10(np.maximum(rms, 1e-8))
+    noise_db = float(np.percentile(db, 10))
+    speech_db = float(np.percentile(db, 95))
+    dynamic_range_db = max(0.0, speech_db - noise_db)
+    return {
+        "rms_max": round(rms_max, 5),
+        "rms_p95": round(rms_p95, 5),
+        "dynamic_range_db": round(dynamic_range_db, 1),
+    }
+
+
+def classify_empty_transcript_reason(diagnostics: dict | None) -> str:
+    """Return an actionable message explaining why Whisper produced zero words."""
+    if not diagnostics:
+        return "No speech detected. Check the microphone and try again."
+
+    rms_max = float(diagnostics.get("rms_max", 0.0))
+    rms_p95 = float(diagnostics.get("rms_p95", 0.0))
+
+    if rms_max < 0.003 or rms_p95 < 0.0004:
+        return (
+            "The recording is silent. Check that the right microphone is selected "
+            "in Devices and is not muted."
+        )
+    if rms_p95 < 0.004:
+        return (
+            "Your voice was too quiet to transcribe. Increase Mic sensitivity boost "
+            "in Devices or move closer to the microphone."
+        )
+    return (
+        "No clear speech detected in this recording. Try speaking closer to the mic "
+        "or turning off Background noise suppression in Devices."
+    )
+
+
 def prepare_audio_for_whisper(wav_path: str, precomputed=None) -> str:
     """Boost quiet/distant microphone recordings to a clean target speech level for Whisper,
     leaving dead silence and already-loud close-mic clips untouched.
@@ -165,14 +221,24 @@ def prepare_audio_for_whisper(wav_path: str, precomputed=None) -> str:
 
     rms_p95 = float(np.percentile(rms, 95)) if len(rms) > 0 else float(np.sqrt(np.mean(audio ** 2)))
 
-    # Leave dead silence and already-loud close-mic audio untouched.
-    if rms_p95 < 0.0015 or rms_p95 >= 0.12:
+    # Only boost genuinely quiet recordings; leave dead silence and normal-level mics untouched.
+    if rms_p95 < 0.0008 or rms_p95 >= 0.06:
         return wav_path
 
-    gain = min(0.15 / rms_p95, 15.0)
+    # Conservative gain cap (+14 dB for normal-quiet mics; up to +18 dB for ultra-quiet mics).
+    # Use the 99th percentile for the peak-headroom guard so a single mouse click or start/stop
+    # pop in a 40s clip doesn't block boosting quiet speech; the soft-clipper below handles spikes.
+    max_gain = 8.0 if rms_p95 < 0.004 else 5.0
+    p99 = float(np.percentile(np.abs(audio), 99.0))
+    target_gain = min(0.08 / rms_p95, max_gain)
+    peak_safe_gain = (0.80 / p99) if p99 > 1e-6 else target_gain
+    gain = min(target_gain, peak_safe_gain)
+    if gain <= 1.05:
+        return wav_path
+
     boosted = audio * gain
 
-    # Soft-clip limiter above knee so transient desk taps don't hard-clip or block speech gain.
+    # Soft-clip limiter above knee only catches rare transient spikes (e.g. desk taps).
     knee = 0.85
     ceiling = 0.96
     headroom = ceiling - knee
@@ -208,7 +274,11 @@ def get_active_device() -> str:
 def _resolve_model_size(model_size: str = None) -> str:
     if model_size:
         return model_size
-    if CONFIG["model_size"] == "small" and (LOCAL_MALAYSIAN_MODEL / "model.bin").exists():
+    if (
+        CONFIG["model_size"] == "small"
+        and not os.getenv("WHISPER_MODEL", "").strip()
+        and (LOCAL_MALAYSIAN_MODEL / "model.bin").exists()
+    ):
         return str(LOCAL_MALAYSIAN_MODEL)
     return CONFIG["model_size"]
 
@@ -271,19 +341,118 @@ def transcribe(wav_path: str, model_size: str = None, initial_prompt=_USE_DEFAUL
 
     model, device = _get_model(model_size)
 
-    def _run(whisper_model, run_settings):
-        segments, info = whisper_model.transcribe(wav_path, **run_settings)
-        words = []
+    def _extract_words(segments, offset_sec: float = 0.0) -> list:
+        chunk_words = []
         for seg in segments:
             if not seg.words:
                 continue
             for w in seg.words:
-                words.append({
-                    "word": w.word.strip(),
-                    "start": round(w.start, 2),
-                    "end": round(w.end, 2),
+                text = w.word.strip()
+                if not text or not re.search(r"[a-z0-9]", text.lower()):
+                    continue
+                chunk_words.append({
+                    "word": text,
+                    "start": round(offset_sec + float(w.start), 2),
+                    "end": round(offset_sec + float(w.end), 2),
                 })
-        return words, info.duration
+        return chunk_words
+
+    def _run_on_audio(whisper_model, audio_input, run_settings, offset_sec: float = 0.0):
+        segments, info = whisper_model.transcribe(audio_input, **run_settings)
+        return _extract_words(segments, offset_sec=offset_sec), float(info.duration)
+
+    def _run(whisper_model, run_settings):
+        # When VAD is enabled, split the recording into speech chunks separated by >=1s pauses
+        # and decode each chunk independently with its exact timeline offset.
+        # This prevents malaysian-whisper-small-v3 from jumping over multi-second pauses
+        # or stopping early after a pause (which drops the rest of the answer).
+        if run_settings.get("vad_filter"):
+            import numpy as np
+            from faster_whisper.audio import decode_audio
+            from faster_whisper.vad import VadOptions, get_speech_timestamps
+
+            sr = CONFIG["sample_rate"]
+            audio = decode_audio(wav_path, sampling_rate=sr)
+            duration = float(len(audio) / sr)
+            if len(audio) == 0:
+                return [], 0.0
+
+            vad_cfg = run_settings.get("vad_parameters") or {}
+            vad_opts = vad_cfg if isinstance(vad_cfg, VadOptions) else VadOptions(**vad_cfg)
+            speech_chunks = get_speech_timestamps(audio, vad_opts, sampling_rate=sr)
+
+            stats = _audio_signal_stats(audio)
+            has_voice_signal = (
+                (
+                    stats["rms_max"] >= 0.005
+                    and stats["rms_p95"] >= 0.0012
+                    and stats["dynamic_range_db"] >= 8.0
+                )
+                or (stats["rms_max"] >= 0.01 and stats["rms_p95"] >= 0.004)
+            )
+
+            if not speech_chunks and duration >= 0.5 and has_voice_signal:
+                # Only retry with gentler VAD if the clip actually has modulated voice energy
+                # (never decode dead silence or flat fan hum, where fine-tuned Whisper hallucinates).
+                soft_cfg = {
+                    **(vad_cfg if isinstance(vad_cfg, dict) else {}),
+                    "threshold": 0.20,
+                    "min_speech_duration_ms": 120,
+                }
+                speech_chunks = get_speech_timestamps(audio, VadOptions(**soft_cfg), sampling_rate=sr)
+
+            if (
+                not speech_chunks
+                and duration >= 0.5
+                and stats["rms_max"] >= 0.008
+                and stats["dynamic_range_db"] >= 10.0
+            ):
+                # Browser noise suppression or room acoustics can occasionally cause Silero VAD
+                # to miss real speech; fall back to 28s windows so real answers are not discarded.
+                window_samples = int(28.0 * sr)
+                speech_chunks = [
+                    {"start": start, "end": min(start + window_samples, len(audio))}
+                    for start in range(0, len(audio), window_samples)
+                ]
+
+            if not speech_chunks:
+                return [], duration
+
+            chunk_settings = {
+                k: v for k, v in run_settings.items()
+                if k not in ("vad_filter", "vad_parameters")
+            }
+            chunk_settings["vad_filter"] = False
+
+            def _decode_chunks(active_settings):
+                decoded = []
+                for chunk in speech_chunks:
+                    start_sample = int(chunk["start"])
+                    end_sample = int(chunk["end"])
+                    if end_sample <= start_sample:
+                        continue
+                    chunk_audio = audio[start_sample:end_sample]
+                    offset_sec = start_sample / sr
+                    chunk_words, _ = _run_on_audio(
+                        whisper_model, chunk_audio, active_settings, offset_sec=offset_sec
+                    )
+                    decoded.extend(chunk_words)
+                return decoded
+
+            all_words = _decode_chunks(chunk_settings)
+            if not all_words and has_voice_signal:
+                # Quiet or heavily noise-suppressed speech can be filtered out by Whisper's
+                # default no_speech_threshold (0.6); retry the VAD chunks with relaxed gates.
+                relaxed_settings = {
+                    **chunk_settings,
+                    "no_speech_threshold": 0.9,
+                    "log_prob_threshold": -1.5,
+                }
+                all_words = _decode_chunks(relaxed_settings)
+
+            return all_words, duration
+
+        return _run_on_audio(whisper_model, wav_path, run_settings, offset_sec=0.0)
 
     active_model = model
     try:
@@ -297,9 +466,6 @@ def transcribe(wav_path: str, model_size: str = None, initial_prompt=_USE_DEFAUL
         else:
             raise
 
-    if not words and duration >= 0.5 and settings.get("vad_filter"):
-        words, duration = _run(active_model, {**settings, "vad_filter": False})
-
     return build_transcript(words, duration=duration)
 
 
@@ -312,7 +478,15 @@ def build_transcript(words: list, duration: float = None) -> dict:
     """Create the structured output: words + raw text + clean text."""
     stripped_fillers = CONFIG["single_fillers"] | CONFIG["manglish_fillers"]
     raw_text = " ".join(w["word"] for w in words)
-    clean_words = [w["word"] for w in words if _normalise(w["word"]) not in stripped_fillers]
+    clean_words = []
+    for w in words:
+        token = w["word"]
+        if _normalise(token) in stripped_fillers:
+            # Keep sentence-ending punctuation from stripped fillers (e.g. "before lah." -> "before.")
+            if token and token[-1] in ".!?" and clean_words and clean_words[-1][-1] not in ".!?,;:":
+                clean_words[-1] = clean_words[-1] + token[-1]
+            continue
+        clean_words.append(token)
     clean_text = " ".join(clean_words)
     if duration is None and words:
         duration = words[-1]["end"]
@@ -552,17 +726,32 @@ def analyze_audio(audio_path: str, language=_USE_DEFAULT) -> dict:
     whisper_wav = wav
     try:
         precomputed = _load_mono_rms(wav)
+        audio_diagnostics = _audio_signal_stats(precomputed[0], rms=precomputed[2])
         whisper_wav = prepare_audio_for_whisper(wav, precomputed=precomputed)
+        audio_diagnostics["boosted"] = whisper_wav != wav
         transcript = transcribe(whisper_wav, language=language)
         audio_pauses = detect_pauses_audio(wav, transcript["words"], precomputed=precomputed)
         analysis = analyze_speech(transcript, audio_pauses)
+        if not transcript["words"]:
+            logger.warning(
+                "[speech_module] 0 words transcribed (duration=%.2fs, rms_p95=%.5f, rms_max=%.5f, dyn=%.1fdB, boosted=%s)",
+                transcript.get("duration_sec", 0.0),
+                audio_diagnostics["rms_p95"],
+                audio_diagnostics["rms_max"],
+                audio_diagnostics["dynamic_range_db"],
+                audio_diagnostics["boosted"],
+            )
     finally:
         for tmp in {wav, whisper_wav}:
             try:
                 Path(tmp).unlink()          # remove temporary 16 kHz copies
             except OSError:
                 pass
-    return {"transcript": transcript, "speech_analysis": analysis}
+    return {
+        "transcript": transcript,
+        "speech_analysis": analysis,
+        "audio_diagnostics": audio_diagnostics,
+    }
 
 
 # ---------------------------------------------------------------------------

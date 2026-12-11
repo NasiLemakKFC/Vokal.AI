@@ -89,18 +89,39 @@ export default function DeviceSettingsModal({
           audioContextRef.current = null;
         }
 
-        const constraints: MediaStreamConstraints = {
+        const buildAudioConstraints = (exact: boolean): MediaStreamConstraints => ({
           audio: {
-            deviceId: selectedAudioId ? { ideal: selectedAudioId } : undefined,
+            deviceId: selectedAudioId
+              ? exact
+                ? { exact: selectedAudioId }
+                : { ideal: selectedAudioId }
+              : undefined,
             channelCount: 1,
             autoGainControl: true,
             echoCancellation: true,
             noiseSuppression,
           },
           video: false,
-        };
+        });
 
-        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(
+            buildAudioConstraints(Boolean(selectedAudioId))
+          );
+        } catch (audioErr) {
+          if (
+            selectedAudioId &&
+            audioErr instanceof DOMException &&
+            audioErr.name === "OverconstrainedError"
+          ) {
+            stream = await navigator.mediaDevices.getUserMedia(
+              buildAudioConstraints(false)
+            );
+          } else {
+            throw audioErr;
+          }
+        }
         if (isCancelled) {
           stream.getTracks().forEach((t) => t.stop());
           return;
@@ -347,7 +368,7 @@ export default function DeviceSettingsModal({
           {onRefreshDevices ? (
             <button
               type="button"
-              onClick={onRefreshDevices}
+              onClick={() => onRefreshDevices()}
               className="flex items-center gap-1.5 text-[12px] text-[var(--muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
             >
               <span className="material-symbols-outlined text-[16px] leading-none">

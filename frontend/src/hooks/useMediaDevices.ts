@@ -19,7 +19,7 @@ export interface UseMediaDevicesReturn {
   setMicGain: (gain: number) => void;
   noiseSuppression: boolean;
   setNoiseSuppression: (enabled: boolean) => void;
-  refreshDevices: () => Promise<void>;
+  refreshDevices: (preferredVideoId?: string) => Promise<void>;
   isPermissionGranted: boolean;
 }
 
@@ -42,10 +42,15 @@ export function useMediaDevices(): UseMediaDevicesReturn {
   const [isPermissionGranted, setIsPermissionGranted] = useState<boolean>(false);
   const hasHydratedPrefsRef = useRef(false);
 
-  const refreshDevices = useCallback(async () => {
+  const refreshDevices = useCallback(async (preferredVideoId?: string) => {
     if (typeof window === "undefined" || !navigator.mediaDevices?.enumerateDevices) {
       return;
     }
+
+    const validPreferredVideoId =
+      typeof preferredVideoId === "string" && preferredVideoId.trim().length > 0
+        ? preferredVideoId
+        : null;
 
     try {
       const devices = await navigator.mediaDevices.enumerateDevices();
@@ -120,6 +125,12 @@ export function useMediaDevices(): UseMediaDevicesReturn {
             : null;
         if (saved && video.some((d) => d.deviceId === saved)) {
           return saved;
+        }
+        if (
+          validPreferredVideoId &&
+          video.some((d) => d.deviceId === validPreferredVideoId)
+        ) {
+          return validPreferredVideoId;
         }
         return video[0]?.deviceId || "";
       });

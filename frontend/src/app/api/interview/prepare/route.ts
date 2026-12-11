@@ -1,9 +1,13 @@
+import { getCurrentUser } from "@/lib/auth";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rateLimit";
 import { generateInterviewPreparation } from "@/lib/interview/llmProvider";
 import type {
   ExperienceLevel,
   InterviewTargetMode,
   PrepareInterviewRequest,
 } from "@/lib/interview/types";
+
+export const maxDuration = 60;
 
 const MAX_JD_INPUT = 15_000;
 const MAX_RESUME_INPUT = 25_000;
@@ -28,6 +32,16 @@ function sanitizeText(value: unknown, maxLen: number): string {
 }
 
 export async function POST(req: Request) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return Response.json({ detail: "Unauthorized", error: "Unauthorized" }, { status: 401 });
+  }
+
+  const rl = checkRateLimit(`prepare:${user.id}`, 15, 5 * 60_000);
+  if (!rl.allowed) {
+    return rateLimitResponse(rl.retryAfterSec);
+  }
+
   let body: unknown;
   try {
     body = await req.json();

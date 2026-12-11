@@ -148,7 +148,11 @@ export function useAudioRecorder(options: AudioRecorderOptions = {}): UseAudioRe
       }, 85);
 
       const mimeType = pickMimeType();
-      const recorder = new MediaRecorder(recordStream, mimeType ? { mimeType } : undefined);
+      // 48 kbps keeps 16 kHz speech crystal clear for Whisper while keeping 3-minute clips ~1 MB
+      const recorderOptions: MediaRecorderOptions = mimeType
+        ? { mimeType, audioBitsPerSecond: 48_000 }
+        : { audioBitsPerSecond: 48_000 };
+      const recorder = new MediaRecorder(recordStream, recorderOptions);
       chunksRef.current = [];
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) chunksRef.current.push(event.data);

@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="780" viewBox="0 0 920 780">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .title { font: 700 18px 'Segoe UI', Arial, sans-serif; fill: #0f172a; }
+      .act { fill: #f8fafc; stroke: #1e40af; stroke-width: 1.8; rx: 12; }
+      .act-vision { fill: #ecfdf5; stroke: #047857; stroke-width: 1.8; rx: 12; }
+      .act-speech { fill: #eff6ff; stroke: #1d4ed8; stroke-width: 1.8; rx: 12; }
+      .act-txt { font: 600 12.5px 'Segoe UI', Arial, sans-serif; fill: #0f172a; text-anchor: middle; }
+      .sub-txt { font: 500 11px 'Segoe UI', Arial, sans-serif; fill: #475569; text-anchor: middle; }
+      .dec { fill: #fefce8; stroke: #b45309; stroke-width: 1.8; }
+      .arrow { stroke: #334155; stroke-width: 1.7; fill: none; }
+      .guard { font: 600 11px 'Segoe UI', Arial, sans-serif; fill: #334155; }
+      .bar { fill: #0f172a; }
+    </style>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+  </defs>
+
+  <rect width="920" height="780" class="bg"/>
+  <text x="460" y="34" class="title" text-anchor="middle">Vokal.AI — Activity Diagram of a Mock Interview Session</text>
+
+  <!-- Start Node -->
+  <circle cx="460" cy="64" r="11" fill="#0f172a"/>
+  <line x1="460" y1="75" x2="460" y2="100" class="arrow" marker-end="url(#arr)"/>
+
+  <!-- 1. Setup -->
+  <rect x="275" y="102" width="370" height="48" class="act"/>
+  <text x="460" y="123" class="act-txt">Configure Session (Mode, Role, Level, 3/5/7Q)</text>
+  <text x="460" y="140" class="sub-txt">Optional: Paste Job Description &amp; Upload PDF Resume</text>
+  <line x1="460" y1="150" x2="460" y2="176" class="arrow" marker-end="url(#arr)"/>
+
+  <!-- 2. Prepare Questions -->
+  <rect x="275" y="178" width="370" height="46" class="act"/>
+  <text x="460" y="198" class="act-txt">Generate Questions &amp; Grant Webcam / Mic Access</text>
+  <text x="460" y="214" class="sub-txt">LLM Provider (Groq / Gemini / Ollama) or Offline Fallback</text>
+  <line x1="460" y1="224" x2="460" y2="250" class="arrow" marker-end="url(#arr)"/>
+
+  <!-- 3. Display Question & Calibrate -->
+  <rect x="275" y="252" width="370" height="46" class="act"/>
+  <text x="460" y="272" class="act-txt">Display Question (Optional TTS &amp; 15s Prep Timer)</text>
+  <text x="460" y="288" class="sub-txt">Auto-Calibrate Upright Posture Baseline (1.5s)</text>
+  <line x1="460" y1="298" x2="460" y2="322" class="arrow" marker-end="url(#arr)"/>
+
+  <!-- Fork Bar -->
+  <rect x="190" y="324" width="540" height="6" rx="3" class="bar"/>
+
+  <!-- Left Branch: Voice Recording + Background STT -->
+  <line x1="270" y1="330" x2="270" y2="358" class="arrow" marker-end="url(#arr)"/>
+  <rect x="135" y="360" width="270" height="50" class="act-speech"/>
+  <text x="270" y="382" class="act-txt">Record Spoken Answer (M1)</text>
+  <text x="270" y="399" class="sub-txt">MediaRecorder Capture (or Typed Fallback)</text>
+
+  <line x1="270" y1="410" x2="270" y2="442" class="arrow" marker-end="url(#arr)"/>
+  <rect x="135" y="444" width="270" height="52" class="act-speech"/>
+  <text x="270" y="466" class="act-txt">Queue Background Transcription (M2, M5)</text>
+  <text x="270" y="483" class="sub-txt">POST /api/speech -&gt; FastAPI Whisper + librosa</text>
+  <line x1="270" y1="496" x2="270" y2="526" class="arrow" marker-end="url(#arr)"/>
+
+  <!-- Right Branch: Concurrent Live Vision Coaching -->
+  <line x1="650" y1="330" x2="650" y2="358" class="arrow" marker-end="url(#arr)"/>
+  <rect x="515" y="360" width="270" height="50" class="act-vision"/>
+  <text x="650" y="382" class="act-txt">Track Eye Contact &amp; Posture (M4)</text>
+  <text x="650" y="399" class="sub-txt">Client-Side MediaPipe (3s Start Grace Window)</text>
+
+  <line x1="650" y1="410" x2="650" y2="432" class="arrow" marker-end="url(#arr)"/>
+  <!-- Decision: Lapse > 3s? -->
+  <polygon points="650,434 725,462 650,490 575,462" class="dec"/>
+  <text x="650" y="466" class="act-txt">Lapse &gt; 3s?</text>
+
+  <!-- Yes -> Show Visual Nudge -->
+  <line x1="725" y1="462" x2="778" y2="462" class="arrow" marker-end="url(#arr)"/>
+  <text x="748" y="454" class="guard">Yes</text>
+  <rect x="780" y="438" width="122" height="48" class="act-vision"/>
+  <text x="841" y="459" class="act-txt">Show Live</text>
+  <text x="841" y="475" class="act-txt">Visual Nudge</text>
+  <path d="M 841 486 L 841 514 L 650 514 L 650 526" class="arrow" marker-end="url(#arr)"/>
+
+  <!-- No -> Join -->
+  <line x1="650" y1="490" x2="650" y2="526" class="arrow" marker-end="url(#arr)"/>
+  <text x="632" y="508" class="guard">No</text>
+
+  <!-- Join Bar -->
+  <rect x="190" y="528" width="540" height="6" rx="3" class="bar"/>
+  <line x1="460" y1="534" x2="460" y2="558" class="arrow" marker-end="url(#arr)"/>
+
+  <!-- Decision: More Questions? -->
+  <polygon points="460,560 550,590 460,620 370,590" class="dec"/>
+  <text x="460" y="594" class="act-txt">More Questions?</text>
+
+  <!-- Loop back: Yes -->
+  <path d="M 370 590 L 66 590 L 66 275 L 273 275" class="arrow" marker-end="url(#arr)"/>
+  <text x="195" y="582" class="guard">[Yes] Next Question</text>
+
+  <!-- Finish: No -->
+  <line x1="460" y1="620" x2="460" y2="646" class="arrow" marker-end="url(#arr)"/>
+  <text x="518" y="637" class="guard">[No] Finish &amp; Analyze</text>
+
+  <!-- Final Merge & Report -->
+  <rect x="235" y="648" width="450" height="50" class="act"/>
+  <text x="460" y="669" class="act-txt">Run NLP/STAR + Optional LLM Eval &amp; Merge Vision/Speech (M3, M6)</text>
+  <text x="460" y="686" class="sub-txt">Save Session (/api/sessions) &amp; Display Performance Report (/reports)</text>
+
+  <line x1="460" y1="698" x2="460" y2="726" class="arrow" marker-end="url(#arr)"/>
+
+  <!-- End Node -->
+  <circle cx="460" cy="742" r="13" fill="none" stroke="#0f172a" stroke-width="2"/>
+  <circle cx="460" cy="742" r="8" fill="#0f172a"/>
+</svg>

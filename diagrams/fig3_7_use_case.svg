@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="620" viewBox="0 0 1040 620">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .title { font: 700 18px 'Segoe UI', Arial, sans-serif; fill: #0f172a; }
+      .sys-box { fill: #f8fafc; stroke: #334155; stroke-width: 2; rx: 8; }
+      .sys-label { font: 700 15px 'Segoe UI', Arial, sans-serif; fill: #0f172a; }
+      .uc { fill: #ffffff; stroke: #1e40af; stroke-width: 1.8; }
+      .uc-sub { fill: #eff6ff; stroke: #2563eb; stroke-width: 1.5; }
+      .uc-txt { font: 600 12.5px 'Segoe UI', Arial, sans-serif; fill: #0f172a; text-anchor: middle; }
+      .actor-txt { font: 700 13px 'Segoe UI', Arial, sans-serif; fill: #0f172a; text-anchor: middle; }
+      .actor-sub { font: 500 11px 'Segoe UI', Arial, sans-serif; fill: #475569; text-anchor: middle; }
+      .line { stroke: #334155; stroke-width: 1.6; fill: none; }
+      .dash { stroke: #475569; stroke-width: 1.4; stroke-dasharray: 5,4; fill: none; }
+      .stereo-bg { fill: #f8fafc; }
+      .stereo { font: italic 11px 'Segoe UI', Arial, sans-serif; fill: #475569; text-anchor: middle; }
+      .ext-box { fill: #f1f5f9; stroke: #475569; stroke-width: 1.8; rx: 6; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9" fill="none" stroke="#475569" stroke-width="1.6"/>
+    </marker>
+  </defs>
+
+  <rect width="1040" height="620" class="bg"/>
+  <text x="520" y="34" class="title" text-anchor="middle">Vokal.AI — Use Case Diagram</text>
+
+  <!-- System Boundary -->
+  <rect x="200" y="54" width="600" height="536" class="sys-box"/>
+  <text x="500" y="80" class="sys-label" text-anchor="middle">Vokal.AI Mock Interview Coach</text>
+
+  <!-- Primary Actor: Candidate (Left) -->
+  <g transform="translate(86, 290)">
+    <circle cx="0" cy="-42" r="14" fill="none" stroke="#0f172a" stroke-width="2"/>
+    <line x1="0" y1="-28" x2="0" y2="14" stroke="#0f172a" stroke-width="2"/>
+    <line x1="-22" y1="-12" x2="22" y2="-12" stroke="#0f172a" stroke-width="2"/>
+    <line x1="0" y1="14" x2="-18" y2="44" stroke="#0f172a" stroke-width="2"/>
+    <line x1="0" y1="14" x2="18" y2="44" stroke="#0f172a" stroke-width="2"/>
+    <text x="0" y="66" class="actor-txt">Candidate</text>
+    <text x="0" y="82" class="actor-sub">(Student / Job Seeker)</text>
+  </g>
+
+  <!-- Secondary Actors (Right) -->
+  <g transform="translate(925, 190)">
+    <rect x="-80" y="-28" width="160" height="56" class="ext-box"/>
+    <text x="0" y="-6" class="actor-sub">&lt;&lt;system&gt;&gt;</text>
+    <text x="0" y="13" class="actor-txt">LLM Provider</text>
+  </g>
+  <g transform="translate(925, 340)">
+    <rect x="-80" y="-28" width="160" height="56" class="ext-box"/>
+    <text x="0" y="-6" class="actor-sub">&lt;&lt;service&gt;&gt;</text>
+    <text x="0" y="13" class="actor-txt">FastAPI Speech API</text>
+  </g>
+  <g transform="translate(925, 490)">
+    <rect x="-80" y="-28" width="160" height="56" class="ext-box"/>
+    <text x="0" y="-6" class="actor-sub">&lt;&lt;database&gt;&gt;</text>
+    <text x="0" y="13" class="actor-txt">MongoDB / Storage</text>
+  </g>
+
+  <!-- Primary Use Cases (Left Column inside system) -->
+  <ellipse cx="332" cy="128" rx="108" ry="26" class="uc"/>
+  <text x="332" y="132" class="uc-txt">Manage Account (Auth)</text>
+
+  <ellipse cx="332" cy="212" rx="108" ry="28" class="uc"/>
+  <text x="332" y="208" class="uc-txt">Configure Interview</text>
+  <text x="332" y="224" class="uc-txt">Session (3/5/7Q)</text>
+
+  <ellipse cx="332" cy="312" rx="108" ry="28" class="uc"/>
+  <text x="332" y="308" class="uc-txt">Answer Questions</text>
+  <text x="332" y="324" class="uc-txt">Verbally / Text</text>
+
+  <ellipse cx="332" cy="412" rx="108" ry="28" class="uc"/>
+  <text x="332" y="408" class="uc-txt">Receive Live Vision</text>
+  <text x="332" y="424" class="uc-txt">Coaching Reminders</text>
+
+  <ellipse cx="332" cy="512" rx="108" ry="28" class="uc"/>
+  <text x="332" y="508" class="uc-txt">View Report, Transcript</text>
+  <text x="332" y="524" class="uc-txt">&amp; Progress Trend</text>
+
+  <!-- Included / Extended Use Cases (Right Column inside system) -->
+  <ellipse cx="668" cy="176" rx="106" ry="25" class="uc-sub"/>
+  <text x="668" y="172" class="uc-txt">Upload PDF Resume</text>
+  <text x="668" y="188" class="uc-txt">&amp; Job Description</text>
+
+  <ellipse cx="668" cy="252" rx="106" ry="25" class="uc-sub"/>
+  <text x="668" y="248" class="uc-txt">Generate Tailored</text>
+  <text x="668" y="264" class="uc-txt">STAR Questions</text>
+
+  <ellipse cx="668" cy="340" rx="106" ry="26" class="uc-sub"/>
+  <text x="668" y="336" class="uc-txt">Transcribe &amp; Analyse</text>
+  <text x="668" y="352" class="uc-txt">Speech (STT + Fluency)</text>
+
+  <ellipse cx="668" cy="426" rx="106" ry="25" class="uc-sub"/>
+  <text x="668" y="422" class="uc-txt">Evaluate STAR &amp;</text>
+  <text x="668" y="438" class="uc-txt">Malaysian Keywords</text>
+
+  <ellipse cx="668" cy="512" rx="106" ry="25" class="uc-sub"/>
+  <text x="668" y="508" class="uc-txt">Save Session &amp;</text>
+  <text x="668" y="524" class="uc-txt">Retry Weakest Q</text>
+
+  <!-- Candidate Associations (clean routing away from label) -->
+  <line x1="112" y1="262" x2="224" y2="128" class="line"/>
+  <line x1="114" y1="274" x2="224" y2="212" class="line"/>
+  <line x1="116" y1="292" x2="224" y2="312" class="line"/>
+  <line x1="116" y1="308" x2="224" y2="412" class="line"/>
+  <path d="M 114 322 L 154 360 L 224 512" class="line"/>
+
+  <!-- Include / Extend Relationships with clean label pills -->
+  <line x1="562" y1="180" x2="438" y2="202" class="dash" marker-end="url(#arrow)"/>
+  <rect x="466" y="180" width="70" height="16" class="stereo-bg"/>
+  <text x="501" y="192" class="stereo">&lt;&lt;extend&gt;&gt;</text>
+
+  <line x1="438" y1="224" x2="562" y2="248" class="dash" marker-end="url(#arrow)"/>
+  <rect x="466" y="227" width="70" height="16" class="stereo-bg"/>
+  <text x="501" y="239" class="stereo">&lt;&lt;include&gt;&gt;</text>
+
+  <line x1="440" y1="316" x2="562" y2="338" class="dash" marker-end="url(#arrow)"/>
+  <rect x="466" y="318" width="70" height="16" class="stereo-bg"/>
+  <text x="501" y="330" class="stereo">&lt;&lt;include&gt;&gt;</text>
+
+  <line x1="428" y1="328" x2="568" y2="416" class="dash" marker-end="url(#arrow)"/>
+  <rect x="466" y="366" width="70" height="16" class="stereo-bg"/>
+  <text x="501" y="378" class="stereo">&lt;&lt;include&gt;&gt;</text>
+
+  <line x1="440" y1="512" x2="562" y2="512" class="dash" marker-end="url(#arrow)"/>
+  <rect x="466" y="502" width="70" height="16" class="stereo-bg"/>
+  <text x="501" y="514" class="stereo">&lt;&lt;include&gt;&gt;</text>
+
+  <!-- Secondary Actor Links -->
+  <line x1="774" y1="246" x2="845" y2="202" class="line"/>
+  <line x1="774" y1="420" x2="845" y2="214" class="line"/>
+  <line x1="774" y1="340" x2="845" y2="340" class="line"/>
+  <line x1="774" y1="512" x2="845" y2="496" class="line"/>
+</svg>

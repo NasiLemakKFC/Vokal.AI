@@ -2,7 +2,12 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getCurrentUser } from "@/lib/auth";
-import { getDb } from "@/lib/mongodb";
+import {
+  insertLocalSession,
+  listLocalSessions,
+  listLocalSessionSummaries,
+} from "@/lib/localSessionStore";
+import { getDb, isMongoConfigured } from "@/lib/mongodb";
 import {
   computeSessionMetrics,
   type SavedSession,
@@ -35,11 +40,16 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const db = await getDb();
     const url = new URL(request.url);
     const isSummary = url.searchParams.get("summary") === "1";
 
     if (!isSummary) {
+      if (!isMongoConfigured()) {
+        const sessions = await listLocalSessions(user.id, 50);
+        return NextResponse.json({ sessions }, { status: 200 });
+      }
+
+      const db = await getDb();
       const docs = await db
         .collection<PracticeSessionDoc>("practice_sessions")
         .find({ userId: new ObjectId(user.id) })
@@ -61,6 +71,19 @@ export async function GET(request: Request) {
     const q = (url.searchParams.get("q") ?? "").trim().slice(0, 80);
     const modeParam = (url.searchParams.get("mode") ?? "").trim();
     const sortParam = (url.searchParams.get("sort") ?? "newest").trim();
+
+    if (!isMongoConfigured()) {
+      const summaryPage = await listLocalSessionSummaries(user.id, {
+        page,
+        limit,
+        q,
+        mode: modeParam,
+        sort: sortParam,
+      });
+      return NextResponse.json(summaryPage, { status: 200 });
+    }
+
+    const db = await getDb();
 
     const filter: Record<string, unknown> = { userId: new ObjectId(user.id) };
     if (VALID_MODES.has(modeParam)) {
@@ -199,11 +222,9 @@ export async function POST(request: Request) {
         ? body.id.trim()
         : `session-${crypto.randomUUID()}`;
 
-    const doc: PracticeSessionDoc = {
+    const sessionPayload: SavedSession = {
       id: sessionId,
-      userId: new ObjectId(user.id),
-      completedAt: validCompletedAt,
-      createdAt: new Date(),
+      completedAt: validCompletedAt.toISOString(),
       mode: body.mode,
       company: typeof body.company === "string" ? body.company.slice(0, 120) : "",
       role: typeof body.role === "string" ? body.role.slice(0, 100) : "",
@@ -211,6 +232,28 @@ export async function POST(request: Request) {
         typeof body.jobDescription === "string" ? body.jobDescription.slice(0, 15_000) : "",
       tailorReport: body.tailorReport ?? null,
       answers: body.answers,
+      overallScore: metrics.overallScore,
+      starScore: metrics.starScore,
+      deliveryScore: metrics.deliveryScore,
+      presenceScore: metrics.presenceScore,
+    };
+
+    if (!isMongoConfigured()) {
+      const saved = await insertLocalSession(user.id, sessionPayload);
+      return NextResponse.json({ session: saved }, { status: 201 });
+    }
+
+    const doc: PracticeSessionDoc = {
+      id: sessionPayload.id,
+      userId: new ObjectId(user.id),
+      completedAt: validCompletedAt,
+      createdAt: new Date(),
+      mode: sessionPayload.mode,
+      company: sessionPayload.company,
+      role: sessionPayload.role,
+      jobDescription: sessionPayload.jobDescription,
+      tailorReport: sessionPayload.tailorReport ?? null,
+      answers: sessionPayload.answers,
       overallScore: metrics.overallScore,
       starScore: metrics.starScore,
       deliveryScore: metrics.deliveryScore,

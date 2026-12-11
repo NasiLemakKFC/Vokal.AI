@@ -23,6 +23,9 @@ function getCueIcon(cue: VisionNudgeCue): string {
     face_missing: "face_retouching_natural",
     posture_tilt: "balance",
     posture_slouch: "arrow_upward",
+    posture_low: "arrow_upward",
+    posture_back: "accessibility_new",
+    posture_shoulders_hidden: "person_pin",
     posture_close: "zoom_out_map",
   };
   return map[cue.code];

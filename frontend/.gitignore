@@ -17,6 +17,9 @@
 /.next/
 /out/
 
+# local session fallback data
+/.data/
+
 # production
 /build
 

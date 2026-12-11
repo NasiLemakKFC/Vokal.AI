@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="720" viewBox="0 0 1040 720">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .title { font: 700 18px 'Segoe UI', Arial, sans-serif; fill: #0f172a; }
+      .actor { fill: #eff6ff; stroke: #1e40af; stroke-width: 1.8; rx: 6; }
+      .actor-txt { font: 700 12.5px 'Segoe UI', Arial, sans-serif; fill: #0f172a; text-anchor: middle; }
+      .actor-sub { font: 500 10.5px 'Segoe UI', Arial, sans-serif; fill: #475569; text-anchor: middle; }
+      .life { stroke: #94a3b8; stroke-width: 1.5; stroke-dasharray: 6,5; }
+      .phase-box { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1.2; rx: 6; }
+      .phase-tag { fill: #1e40af; rx: 4; }
+      .phase-txt { font: 700 11px 'Segoe UI', Arial, sans-serif; fill: #ffffff; }
+      .msg { stroke: #0f172a; stroke-width: 1.6; fill: none; }
+      .ret { stroke: #475569; stroke-width: 1.4; stroke-dasharray: 5,4; fill: none; }
+      .msg-txt { font: 600 11.5px 'Segoe UI', Arial, sans-serif; fill: #0f172a; }
+      .ret-txt { font: 500 11px 'Segoe UI', Arial, sans-serif; fill: #475569; }
+      .self { stroke: #047857; stroke-width: 1.6; fill: none; }
+      .self-txt { font: 600 11px 'Segoe UI', Arial, sans-serif; fill: #065f46; }
+    </style>
+    <marker id="solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/>
+    </marker>
+    <marker id="open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9" fill="none" stroke="#475569" stroke-width="1.6"/>
+    </marker>
+    <marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#047857"/>
+    </marker>
+  </defs>
+
+  <rect width="1040" height="720" class="bg"/>
+  <text x="520" y="32" class="title" text-anchor="middle">Vokal.AI — System Integration Sequence Diagram</text>
+
+  <!-- Phase background boxes -->
+  <rect x="28" y="114" width="984" height="126" class="phase-box"/>
+  <rect x="28" y="252" width="984" height="156" class="phase-box"/>
+  <rect x="28" y="420" width="984" height="152" class="phase-box"/>
+  <rect x="28" y="584" width="984" height="96" class="phase-box"/>
+
+  <!-- Lifeline dashed lines (behind phase tags) -->
+  <line x1="120" y1="100" x2="120" y2="695" class="life"/>
+  <line x1="340" y1="100" x2="340" y2="695" class="life"/>
+  <line x1="560" y1="100" x2="560" y2="695" class="life"/>
+  <line x1="760" y1="100" x2="760" y2="695" class="life"/>
+  <line x1="940" y1="100" x2="940" y2="695" class="life"/>
+
+  <!-- Phase tags (drawn cleanly on top of lifelines) -->
+  <rect x="34" y="118" width="160" height="22" class="phase-tag"/>
+  <text x="42" y="133" class="phase-txt">1. Session Preparation</text>
+
+  <rect x="34" y="256" width="236" height="22" class="phase-tag"/>
+  <text x="42" y="271" class="phase-txt">2. Live Capture &amp; Background STT</text>
+
+  <rect x="34" y="424" width="206" height="22" class="phase-tag"/>
+  <text x="42" y="439" class="phase-txt">3. Post-Session Analysis Queue</text>
+
+  <rect x="34" y="588" width="184" height="22" class="phase-tag"/>
+  <text x="42" y="603" class="phase-txt">4. Persistence &amp; Report</text>
+
+  <!-- Actor Header Boxes -->
+  <g transform="translate(120, 74)">
+    <rect x="-82" y="-24" width="164" height="48" class="actor"/>
+    <text x="0" y="-4" class="actor-txt">Browser (React)</text>
+    <text x="0" y="13" class="actor-sub">M1 UI + M3 Rules + M4 Vision</text>
+  </g>
+  <g transform="translate(340, 74)">
+    <rect x="-82" y="-24" width="164" height="48" class="actor"/>
+    <text x="0" y="-4" class="actor-txt">Next.js API Routes</text>
+    <text x="0" y="13" class="actor-sub">/api/interview, /speech, /sessions</text>
+  </g>
+  <g transform="translate(560, 74)">
+    <rect x="-82" y="-24" width="164" height="48" class="actor"/>
+    <text x="0" y="-4" class="actor-txt">FastAPI Backend</text>
+    <text x="0" y="13" class="actor-sub">M2 Whisper + M5 librosa</text>
+  </g>
+  <g transform="translate(760, 74)">
+    <rect x="-78" y="-24" width="156" height="48" class="actor"/>
+    <text x="0" y="-4" class="actor-txt">LLM Provider</text>
+    <text x="0" y="13" class="actor-sub">Groq / Gemini / Ollama</text>
+  </g>
+  <g transform="translate(940, 74)">
+    <rect x="-76" y="-24" width="152" height="48" class="actor"/>
+    <text x="0" y="-4" class="actor-txt">MongoDB / JSON</text>
+    <text x="0" y="13" class="actor-sub">practice_sessions</text>
+  </g>
+
+  <!-- Phase 1 Messages -->
+  <line x1="120" y1="160" x2="338" y2="160" class="msg" marker-end="url(#solid)"/>
+  <text x="230" y="154" class="msg-txt" text-anchor="middle">1. POST /api/interview/prepare (+ parse-resume)</text>
+
+  <line x1="340" y1="186" x2="758" y2="186" class="msg" marker-end="url(#solid)"/>
+  <text x="550" y="180" class="msg-txt" text-anchor="middle">2. Generate 3/5/7Q + resume alignment (fallback: offlineGenerator)</text>
+
+  <line x1="760" y1="208" x2="342" y2="208" class="ret" marker-end="url(#open)"/>
+  <text x="550" y="203" class="ret-txt" text-anchor="middle">JSON question set &amp; tailor report</text>
+
+  <line x1="340" y1="228" x2="122" y2="228" class="ret" marker-end="url(#open)"/>
+  <text x="230" y="223" class="ret-txt" text-anchor="middle">Initialise Practice Room (M1)</text>
+
+  <!-- Phase 2 Messages -->
+  <path d="M 120 294 L 166 294 L 166 322 L 122 322" class="self" marker-end="url(#green)"/>
+  <text x="174" y="306" class="self-txt">3. Live MediaPipe Vision (M4) + MediaRecorder</text>
+  <text x="174" y="320" class="self-txt">   (video stays 100% in browser; live nudges)</text>
+
+  <line x1="120" y1="348" x2="338" y2="348" class="msg" marker-end="url(#solid)"/>
+  <text x="230" y="342" class="msg-txt" text-anchor="middle">4. Background queue: POST /api/speech (audio)</text>
+
+  <line x1="340" y1="368" x2="558" y2="368" class="msg" marker-end="url(#solid)"/>
+  <text x="450" y="362" class="msg-txt" text-anchor="middle">5. Proxy POST /analyze-speech</text>
+
+  <line x1="560" y1="392" x2="122" y2="392" class="ret" marker-end="url(#open)"/>
+  <text x="340" y="387" class="ret-txt" text-anchor="middle">Transcript, fillers, Manglish, pauses, WPM &amp; fluency score</text>
+
+  <!-- Phase 3 Messages -->
+  <path d="M 120 462 L 166 462 L 166 488 L 122 488" class="self" marker-end="url(#green)"/>
+  <text x="174" y="474" class="self-txt">6. executeAnalysisQueue: baseline EN/BM STAR &amp; keywords (M3)</text>
+  <text x="174" y="488" class="self-txt">   + merge VisionSnapshot (M4) &amp; Speech metrics (M5)</text>
+
+  <line x1="120" y1="514" x2="338" y2="514" class="msg" marker-end="url(#solid)"/>
+  <text x="230" y="508" class="msg-txt" text-anchor="middle">7. POST /api/interview/evaluate (optional)</text>
+
+  <line x1="340" y1="534" x2="758" y2="534" class="msg" marker-end="url(#solid)"/>
+  <text x="550" y="528" class="msg-txt" text-anchor="middle">8. Semantic STAR rubric &amp; grounded rewrite</text>
+
+  <line x1="760" y1="556" x2="122" y2="556" class="ret" marker-end="url(#open)"/>
+  <text x="440" y="551" class="ret-txt" text-anchor="middle">Semantic pillar scores &amp; rewrite (or rule-based fallback)</text>
+
+  <!-- Phase 4 Messages -->
+  <line x1="120" y1="628" x2="338" y2="628" class="msg" marker-end="url(#solid)"/>
+  <text x="230" y="622" class="msg-txt" text-anchor="middle">9. POST /api/sessions (merged session)</text>
+
+  <line x1="340" y1="646" x2="938" y2="646" class="msg" marker-end="url(#solid)"/>
+  <text x="640" y="640" class="msg-txt" text-anchor="middle">10. Persist to MongoDB practice_sessions (or local JSON fallback)</text>
+
+  <line x1="940" y1="666" x2="122" y2="666" class="ret" marker-end="url(#open)"/>
+  <text x="530" y="661" class="ret-txt" text-anchor="middle">Saved session ID -&gt; Render SessionAnalysisModal &amp; /reports (M6)</text>
+</svg>

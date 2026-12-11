@@ -15,6 +15,11 @@ declare global {
 let prodClientPromise: Promise<MongoClient> | undefined;
 let indexesPromise: Promise<void> | undefined;
 
+export function isMongoConfigured(): boolean {
+  const uri = process.env.MONGODB_URI?.trim();
+  return Boolean(uri && uri.length > 0);
+}
+
 function getClientPromise(): Promise<MongoClient> {
   const uri = process.env.MONGODB_URI;
   if (!uri) {

@@ -7,19 +7,28 @@ Run (from the backend/ folder):
 The frontend sends one audio file per answer to POST /analyze-speech.
 The reply is JSON. See README.md for the exact shape.
 """
+import hmac
 import os
 import tempfile
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 import speech_module as sm
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024          # 25 MB, plenty for a few minutes of speech
 _analysis_lock = threading.Lock()            # one analysis at a time (CPU-heavy, shared model)
+
+
+def _verify_backend_secret(provided: str | None) -> None:
+    expected = os.getenv("SPEECH_API_SECRET", "").strip()
+    if not expected:
+        return
+    if not provided or not hmac.compare_digest(provided.strip(), expected):
+        raise HTTPException(401, "Invalid backend authorization secret.")
 
 
 @asynccontextmanager
@@ -87,7 +96,9 @@ def health():
 def analyze_speech_endpoint(
     audio: UploadFile = File(...),
     language: str = Form("en"),
+    x_backend_secret: str | None = Header(default=None),
 ):
+    _verify_backend_secret(x_backend_secret)
     suffix = Path(audio.filename or "answer.webm").suffix or ".webm"
     fd, tmp_path = tempfile.mkstemp(suffix=suffix)
     try:
@@ -109,7 +120,8 @@ def analyze_speech_endpoint(
             raise HTTPException(422, str(e))
 
         if not result["transcript"]["words"]:
-            raise HTTPException(422, "No speech detected. Check the microphone and try again.")
+            detail = sm.classify_empty_transcript_reason(result.get("audio_diagnostics"))
+            raise HTTPException(422, detail)
 
         return {
             "ui": ui_fields(result),

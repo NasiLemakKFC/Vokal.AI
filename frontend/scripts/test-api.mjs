@@ -89,6 +89,7 @@ async function main() {
       [nextBin, "start", "-p", String(port), "-H", "127.0.0.1"],
       {
         cwd: frontendDir,
+        env: { ...process.env, AUTH_ENABLED: "true" },
         stdio: ["ignore", "pipe", "pipe"],
       }
     );
@@ -133,6 +134,7 @@ async function main() {
     await runTest("Unauthenticated interview and speech POST routes return 401", async () => {
       const routes = [
         "/api/interview/prepare",
+        "/api/interview/evaluate",
         "/api/interview/parse-resume",
         "/api/speech",
       ];
