@@ -24,6 +24,10 @@ import type {
   AnalysisQueueItem,
 } from "@/components/interview/SessionAnalysisModal";
 import type { BackgroundTranscriptionStatus } from "@/hooks/useBackgroundTranscription";
+import {
+  saveSessionAudio,
+  type StoredAnswerAudio,
+} from "@/lib/interview/localAudioStore";
 
 export interface QuestionDraft {
   audioBlob: Blob | null;
@@ -465,6 +469,21 @@ export async function executeAnalysisQueue({
         : "Could not save session to your reports."
     );
   }
+
+  // Persist audio clips locally in browser IndexedDB so /reports can replay them too
+  const sessionAudioMap: Record<number, StoredAnswerAudio> = {};
+  const doneItems = workingQueue.filter((it) => it.status === "done" && Boolean(it.result));
+  doneItems.forEach((it, ansIdx) => {
+    const draft = workingDrafts[it.questionIndex];
+    if (draft?.audioBlob || draft?.followUpAudioBlob) {
+      sessionAudioMap[ansIdx] = {
+        mainBlob: draft.audioBlob,
+        followUpBlob: draft.followUpAudioBlob,
+      };
+    }
+  });
+  void saveSessionAudio(persistedSession.id, sessionAudioMap);
+
   setCompletedSession(persistedSession);
   setIsCompleting(true);
   if (!(await waitWithRun(500))) return;

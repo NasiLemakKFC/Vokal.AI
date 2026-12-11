@@ -30,6 +30,7 @@ import {
   isDraftReady,
   type QuestionDraft,
 } from "@/lib/interview/analysisQueue";
+import { saveSessionAudio } from "@/lib/interview/localAudioStore";
 import { DEFAULT_QUESTIONS } from "@/lib/interview/types";
 import QuestionPrompt, {
   type FollowUpProbe,
@@ -710,6 +711,19 @@ function PracticeRoomContent() {
     setIsRetryingSave(true);
     try {
       const saved = await createSession(completedSession);
+      const audioMap: Record<number, ReviewAudioEntry> = {};
+      queueItemsRef.current
+        .filter((it) => it.status === "done" && Boolean(it.result))
+        .forEach((it, ansIdx) => {
+          const draft = draftsRef.current[it.questionIndex];
+          if (draft?.audioBlob || draft?.followUpAudioBlob) {
+            audioMap[ansIdx] = {
+              mainBlob: draft.audioBlob,
+              followUpBlob: draft.followUpAudioBlob,
+            };
+          }
+        });
+      void saveSessionAudio(saved.id, audioMap);
       setCompletedSession(saved);
       setSessionSaveError(null);
     } catch (err) {
@@ -1382,6 +1396,15 @@ function PracticeRoomContent() {
         defaultExpanded={false}
         transcript={transcript}
         precomputedAnalysis={analysis}
+        audioBlob={!isSessionActive ? currentDraft.audioBlob : null}
+        audioDurationSec={speech?.ui.durationSec ?? currentDraft.durationSec}
+        pauseEvents={speech?.ui.pauseEvents}
+        followUpAudioBlob={!isSessionActive ? currentDraft.followUpAudioBlob : null}
+        followUpDurationSec={
+          currentDraft.followUpSpeech?.ui.durationSec ??
+          currentDraft.followUpDurationSec
+        }
+        audioKey={`${questionIndex}-${currentDraft.audioVersion}-${currentDraft.followUpVersion ?? 0}`}
         onTranscriptChange={handleTranscriptChange}
       />
 

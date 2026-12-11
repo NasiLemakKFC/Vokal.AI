@@ -10,6 +10,7 @@ import {
   type SessionSortOption,
   type SessionSummary,
 } from "@/lib/nlp/sessionStore";
+import { deleteSessionAudio } from "@/lib/interview/localAudioStore";
 
 export type SessionModeFilter = "all" | "company" | "role" | "general";
 
@@ -171,6 +172,7 @@ export function useSessionReportBrowser(requestedId: string | null) {
   const removeSession = useCallback(
     async (id: string) => {
       await deleteSessionApi(id);
+      void deleteSessionAudio(id);
       setSessionCache((prev) => {
         const copy = { ...prev };
         delete copy[id];

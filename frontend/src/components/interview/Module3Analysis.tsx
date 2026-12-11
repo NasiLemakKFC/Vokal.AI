@@ -5,6 +5,8 @@ import { analyzeAnswer } from "@/lib/nlp/analyze";
 import { extractJobDescriptionKeywords } from "@/lib/nlp/keywords";
 import { INTERVIEW_ROLES, type InterviewTarget } from "@/lib/interview/types";
 import type { AnswerAnalysis, StarKey } from "@/lib/nlp/types";
+import type { SpeechPauseEvent } from "@/lib/speechApi";
+import AudioReplayCard from "@/components/interview/AudioReplayCard";
 
 const STAR: { key: StarKey; letter: string; label: string }[] = [
   { key: "situation", letter: "S", label: "Situation" },
@@ -21,6 +23,15 @@ interface Module3AnalysisProps {
   transcript?: string;
   /** Optional pre-computed NLP analysis from parent to avoid duplicate evaluation on render. */
   precomputedAnalysis?: AnswerAnalysis;
+  /** Recorded main audio blob for the current question so candidate can replay right below the transcript. */
+  audioBlob?: Blob | null;
+  audioDurationSec?: number;
+  pauseEvents?: SpeechPauseEvent[];
+  /** Optional recorded follow-up audio blob for the current question. */
+  followUpAudioBlob?: Blob | null;
+  followUpDurationSec?: number;
+  /** Stable key that changes when switching question or re-recording to reset the audio player cleanly. */
+  audioKey?: string;
   /** When true, wraps the panel in a collapsible drawer (closed by default to keep camera above the fold). */
   collapsible?: boolean;
   defaultExpanded?: boolean;
@@ -35,6 +46,12 @@ export default function Module3Analysis({
   hideTargetConfig = false,
   transcript,
   precomputedAnalysis,
+  audioBlob = null,
+  audioDurationSec,
+  pauseEvents,
+  followUpAudioBlob = null,
+  followUpDurationSec,
+  audioKey = "current",
   collapsible = false,
   defaultExpanded = false,
   onTranscriptChange,
@@ -184,6 +201,25 @@ export default function Module3Analysis({
           <span className="text-[12px] font-mono tabular-nums text-[var(--muted)]">{wordCount} words</span>
         </div>
         <textarea value={answer} onChange={(e) => updateAnswer(e.target.value)} rows={5} placeholder="Your spoken transcript will appear here. You can also paste or edit an answer to test STAR coverage" className="input-field w-full p-3 text-[13px] leading-relaxed resize-y" />
+        {audioBlob && audioBlob.size > 0 && (
+          <AudioReplayCard
+            key={`practice-main-${audioKey}`}
+            audioBlob={audioBlob}
+            label="Your audio response"
+            durationSec={audioDurationSec}
+            pauseEvents={pauseEvents}
+            compact
+          />
+        )}
+        {followUpAudioBlob && followUpAudioBlob.size > 0 && (
+          <AudioReplayCard
+            key={`practice-fu-${audioKey}`}
+            audioBlob={followUpAudioBlob}
+            label="Follow-up audio response"
+            durationSec={followUpDurationSec}
+            compact
+          />
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -292,6 +328,7 @@ export default function Module3Analysis({
             <span className="text-[12px] font-mono tabular-nums text-[var(--muted)]">
               STAR {starCount}/4 · Keywords {analysis.coverage}% ·{" "}
               {hasAnswer ? `${wordCount} words` : "Type or paste transcript"}
+              {audioBlob && audioBlob.size > 0 ? " · Audio ready" : ""}
             </span>
           </div>
         </button>

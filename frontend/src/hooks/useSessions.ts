@@ -8,6 +8,7 @@ import {
   fetchSessions,
   type SavedSession,
 } from "@/lib/nlp/sessionStore";
+import { deleteSessionAudio } from "@/lib/interview/localAudioStore";
 
 export function useSessions() {
   const [sessions, setSessions] = useState<SavedSession[]>(EMPTY_SESSIONS);
@@ -56,6 +57,7 @@ export function useSessions() {
 
   const removeSession = useCallback(async (id: string) => {
     await deleteSessionApi(id);
+    void deleteSessionAudio(id);
     setSessions((prev) => prev.filter((s) => s.id !== id));
   }, []);
 

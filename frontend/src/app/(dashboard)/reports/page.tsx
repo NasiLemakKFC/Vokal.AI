@@ -15,8 +15,13 @@ import {
 import { STAR_LABELS, type StarKey } from "@/lib/nlp/types";
 import { scoreTone } from "@/lib/format";
 import AnnotatedTranscript from "@/components/interview/AnnotatedTranscript";
+import AudioReplayCard from "@/components/interview/AudioReplayCard";
 import StarFeedbackExtras from "@/components/interview/StarFeedbackExtras";
 import SessionSwitcher from "@/components/reports/SessionSwitcher";
+import {
+  loadSessionAudio,
+  type StoredAnswerAudio,
+} from "@/lib/interview/localAudioStore";
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
@@ -162,10 +167,29 @@ function SavedSessionReport({
     tailor: false,
   });
 
+  const [loadedAudio, setLoadedAudio] = useState<{
+    sessionId: string;
+    map: Record<number, StoredAnswerAudio>;
+  }>({ sessionId: "", map: {} });
+
+  useEffect(() => {
+    let active = true;
+    void loadSessionAudio(session.id).then((map) => {
+      if (active) {
+        setLoadedAudio({ sessionId: session.id, map });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [session.id]);
+
   const answers = session.answers;
   const tailorReport = session.tailorReport ?? null;
   const safeIdx = Math.min(answerTab, Math.max(0, answers.length - 1));
   const active = answers[safeIdx];
+  const activeAudio =
+    loadedAudio.sessionId === session.id ? loadedAudio.map[safeIdx] : undefined;
 
   const perAnswerMetrics = useMemo(
     () => answers.map(computeAnswerMetrics),
@@ -415,6 +439,29 @@ function SavedSessionReport({
                 <p className="text-[13px] text-[var(--text-secondary)] border-l-2 border-[var(--accent)] pl-2.5 leading-relaxed">
                   {active.followUp.transcript}
                 </p>
+                {activeAudio?.followUpBlob && (
+                  <div className="pt-1.5 no-print">
+                    <AudioReplayCard
+                      key={`report-fu-${session.id}-${safeIdx}`}
+                      audioBlob={activeAudio.followUpBlob}
+                      label="Follow-up audio response"
+                      durationSec={active.followUp.durationSec}
+                      compact
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeAudio?.mainBlob && (
+              <div className="no-print">
+                <AudioReplayCard
+                  key={`report-main-${session.id}-${safeIdx}`}
+                  audioBlob={activeAudio.mainBlob}
+                  label={`Q${safeIdx + 1} audio response`}
+                  durationSec={active.speech?.durationSec ?? active.durationSec}
+                  pauseEvents={active.speech?.pauseEvents}
+                />
               </div>
             )}
           </div>
@@ -641,6 +688,11 @@ function SavedSessionReport({
                         {active.speech.manglishFillers?.join(", ") || "Detected"} — trim
                         informal particles in formal English interviews.
                       </div>
+                    )}
+                    {!activeAudio?.mainBlob && (
+                      <p className="col-span-2 sm:col-span-4 text-[12px] text-[var(--subtle)] no-print">
+                        Audio replay is saved locally in the browser for newly completed sessions (not stored in the cloud).
+                      </p>
                     )}
                   </dl>
                 ) : (
